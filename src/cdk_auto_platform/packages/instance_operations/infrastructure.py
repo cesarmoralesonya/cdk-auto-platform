@@ -94,7 +94,7 @@ class InstanceOperations(Construct):
             "Allow SSH from Prefix List",
         )
 
-        KEY_NAME = f"{tenant.company}-{tenant.product.value}-{operating_system.value.lower()}-key-pair"
+        KEY_NAME = f"one-time-ec2-config-{operating_system.value.lower()}-key-pair"
 
         self.linux_key = ec2.KeyPair.from_key_pair_name(
             self, KEY_NAME, key_pair_name=KEY_NAME
