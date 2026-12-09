@@ -1,0 +1,20 @@
+## 1. Tests first
+
+- [ ] 1.1 Failing tests for the three requirements, with a hash comparison fixture
+- [ ] 1.2 A guard test that the package carries no product string
+
+## 2. Implementation
+
+- [ ] 2.1 The Dockerfile reader (multi stage, `--from`, wildcards)
+- [ ] 2.2 Path escape refusal
+- [ ] 2.3 Docs with the monorepo explanation
+
+## 3. Verify
+
+- [ ] 3.1 `openspec validate add-lambda-build-context` passes
+- [ ] 3.2 Run it against a real multi image repository's Dockerfiles and report the exclusions it derived
+
+## 4. Release
+
+- [ ] 4.1 Minor release by the workflow
+- [ ] 4.2 Fill the Log; merge and archive
