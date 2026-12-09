@@ -18,8 +18,8 @@
 
 - [ ] 3.1 Synthesise a stack shaped like iden-q `DatabaseStack` (same scope and construct ids) with the 14 specs:
   14 tables, 23 GSIs, and the 14 logical IDs equal to the ones pinned in iden-q's inventory
-- [ ] 3.2 Synthesise the xtellaris shape (single, 6 GSIs)
-- [ ] 3.3 `openspec validate add-dynamodb-table-components` passes
+- [x] 3.2 Synthesise the xtellaris shape (single, 6 GSIs)
+- [x] 3.3 `openspec validate add-dynamodb-table-components` passes
 
 ## 4. Release
 
