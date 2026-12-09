@@ -18,6 +18,6 @@
   synthesises nothing. A real consumer synth diff was not run.
 - The guard hooks want one corner case report and one security verdict per ticked task id, and a `Quality gate:` line
   that ends at the closing parenthesis. Run the corner case gate before the security gate, not in parallel.
-- Deferred: 4.1 (version bump and PyPI publish), left to the owner with the release workflow.
+- Released as 1.2.0 (minor) with the Create Release workflow after the merge; the PyPI project page was not checked, only the workflow steps.
 - Quality tools (crapper, dryer, mutator) and security scanners (bandit, detect-secrets, semgrep, pip-audit) were not
   installed, so those gates did not run.
