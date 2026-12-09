@@ -6,8 +6,8 @@
 
 ## 2. Verify
 
-- [ ] 2.1 A deliberately broken assertion fails the build, then is removed
-- [ ] 2.2 `openspec validate bootstrap-library-sdlc` passes
+- [x] 2.1 A deliberately broken assertion fails the build, then is removed
+- [x] 2.2 `openspec validate bootstrap-library-sdlc` passes
 
 ## 3. Close
 
