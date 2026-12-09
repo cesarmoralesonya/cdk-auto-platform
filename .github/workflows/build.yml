@@ -4,6 +4,10 @@ on:
     push:
         paths:
             - 'src/**'
+            - 'tests/**'
+            - 'openspec/**'
+            - 'pytest.ini'
+            - 'requirements-dev.in'
             - '.github/**'
         branches:
             - main
@@ -11,6 +15,10 @@ on:
     pull_request:
         paths:
             - 'src/**'
+            - 'tests/**'
+            - 'openspec/**'
+            - 'pytest.ini'
+            - 'requirements-dev.in'
             - '.github/**'
         branches:
             - main
@@ -37,6 +45,14 @@ jobs:
                   python -m pip install --upgrade pip
                   pip install build twine setuptools wheel
 
+            - name: Run tests
+              # 3.12 only: the library asserts isinstance against runtime checkable Protocols with data members,
+              # which 3.11 refuses. The package is still built on 3.11 above.
+              if: matrix.python-version == '3.12'
+              run: |
+                  pip install -r requirements-dev.in
+                  python -m pytest
+
             - name: Build package
               run: |
                   cd src
@@ -59,3 +75,21 @@ jobs:
                   name: python-package-${{ matrix.python-version }}
                   path: src/dist/
                   retention-days: 7
+
+    openspec:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Set up Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+
+            - name: Install OpenSpec
+              run: npm install -g @fission-ai/openspec@2.3.0
+
+            - name: Validate OpenSpec changes and specs
+              run: openspec validate --all --strict --no-interactive

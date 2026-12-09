@@ -2,7 +2,7 @@
 
 - [x] 1.1 `tests/` with pytest configuration and `requirements-dev` entries
 - [x] 1.2 Template helper and one smoke test per package family (ecs, databases, monitoring)
-- [ ] 1.3 `build.yml`: run pytest on 3.12 and `openspec validate`
+- [x] 1.3 `build.yml`: run pytest on 3.12 and `openspec validate`
 
 ## 2. Verify
 
