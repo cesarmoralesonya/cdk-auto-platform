@@ -12,4 +12,4 @@
 ## 3. Close
 
 - [x] 3.1 Fill the Log in `design.md`
-- [ ] 3.2 Merge, then archive this change
+- [x] 3.2 Merge, then archive this change
