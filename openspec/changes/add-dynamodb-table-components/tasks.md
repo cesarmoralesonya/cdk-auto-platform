@@ -11,7 +11,7 @@
 
 - [x] 2.1 `TableSpec`, `TableSchemaLike`, `DynamoTable` (a `dynamodb.Table` subclass, no wrapper construct)
 - [x] 2.2 `MultiTable`, `SingleTable` (functions), `check_against_manifest` taking the base manifest
-- [ ] 2.3 `docs/dynamodb-tables.md`: the limits, why they exist, how to ship several indexes safely, the manifest and
+- [x] 2.3 `docs/dynamodb-tables.md`: the limits, why they exist, how to ship several indexes safely, the manifest and
   the `describe-table` verification command
 
 ## 3. Verify
