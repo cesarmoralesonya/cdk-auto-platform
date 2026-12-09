@@ -1,0 +1,14 @@
+{
+  "ecsclusteracmedemodevecscluster9B42ABB7": {
+    "Properties": {
+      "ClusterName": "acme-demo-dev-ecs-cluster",
+      "ClusterSettings": [
+        {
+          "Name": "containerInsights",
+          "Value": "enabled"
+        }
+      ]
+    },
+    "Type": "AWS::ECS::Cluster"
+  }
+}
