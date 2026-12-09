@@ -14,7 +14,7 @@ class ServerlessBlueprint:
 
     def __init__(
         self,
-        persistence_mode: Union[PersistenceMode, str, None],
+        persistence_mode: Union[PersistenceMode, str, None] = None,
         tables: Sequence[TableSpec] = (),
     ):
         valid = [m.value for m in PersistenceMode]
@@ -24,4 +24,10 @@ class ServerlessBlueprint:
             raise ValueError(
                 f"persistence_mode is required and must be one of {valid}, got {persistence_mode!r}"
             ) from None
+        if isinstance(tables, (str, bytes)) or not all(isinstance(t, TableSpec) for t in tables):
+            raise ValueError("tables must be a sequence of TableSpec")
+        names = [t.table_name for t in tables]
+        dupes = sorted({n for n in names if names.count(n) > 1})
+        if dupes:
+            raise ValueError(f"duplicate table names: {dupes}")
         self.tables = tuple(tables)

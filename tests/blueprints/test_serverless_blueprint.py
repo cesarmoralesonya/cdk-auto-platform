@@ -49,3 +49,20 @@ def test_blueprint_on_non_serverless_tenant_raises():
 def test_wrong_blueprint_type_raises():
     with pytest.raises(ValueError, match="must be a ServerlessBlueprint"):
         tenant(serverless_blueprint="multi")  # type: ignore[arg-type]
+
+
+def test_mode_omitted_raises_value_error_listing_valid_values():
+    with pytest.raises(ValueError, match=r"\['single', 'multi'\]"):
+        ServerlessBlueprint()
+
+
+@pytest.mark.parametrize("tables", ["ab", [1, None]])
+def test_tables_must_be_table_specs(tables):
+    with pytest.raises(ValueError, match="sequence of TableSpec"):
+        ServerlessBlueprint("single", tables)
+
+
+def test_duplicate_table_names_raise():
+    t = TableSpec(name_parts=("acme", "users"), partition_key="pk")
+    with pytest.raises(ValueError, match="duplicate table names"):
+        ServerlessBlueprint("multi", [t, t])
