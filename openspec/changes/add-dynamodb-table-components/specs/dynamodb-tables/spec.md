@@ -15,6 +15,11 @@ logical ID.
 - **WHEN** a table is created under the scope and id an earlier version of the consumer used
 - **THEN** the synthesised logical ID equals the earlier one
 
+#### Scenario: Not a wrapper construct
+- **WHEN** a table is created
+- **THEN** the construct tree has no construct between the caller's scope and the table, and the table is a
+  `dynamodb.Table`
+
 #### Scenario: Pinned
 - **WHEN** a spec carries a logical ID
 - **THEN** the template uses it
@@ -46,6 +51,10 @@ limit, why it exists and what to do.
 
 ### Requirement: The persistence mode is fixed after the first deploy
 The library SHALL raise at synth when the manifest records a mode different from the one requested.
+
+#### Scenario: Specs and manifest edited together
+- **WHEN** a branch adds an index to the specs and the same index to its own copy of the manifest
+- **THEN** the check against the base manifest still reports the added index
 
 #### Scenario: Switch attempt
 - **WHEN** the manifest says `multi` and the consumer requests `single`
