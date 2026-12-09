@@ -14,4 +14,5 @@
 
 ## 4. Release
 
-- [ ] 4.1 Bump, publish, fill the Log, merge and archive
+- [ ] 4.1 (deferred) Bump and publish to PyPI, to be run by the owner with the release workflow
+- [x] 4.2 Fill the Log in `design.md`; merge and archive
