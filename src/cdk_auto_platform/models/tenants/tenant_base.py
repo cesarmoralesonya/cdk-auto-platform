@@ -7,6 +7,9 @@ from cdk_auto_platform.models.blueprints.ecs_fargate_blueprint import (
 )
 
 from cdk_auto_platform.models.blueprints.database_blueprint import DatabaseBlueprint
+from cdk_auto_platform.models.blueprints.serverless_blueprint import (
+    ServerlessBlueprint,
+)
 
 
 from cdk_auto_platform.models.tenants.infrastructure_types import InfrastructureTypes
@@ -26,6 +29,7 @@ class TenantBase:
         certificate_arn: Optional[str] = None,
         ip_private_ranges: Optional[IpPrivateRanges] = None,
         prefix_list_cidrs: Optional[list[PrefixListCidr]] = None,
+        serverless_blueprint: Optional[ServerlessBlueprint] = None,
     ):
         self._principal_dns = principal_dns
         self.company = company
@@ -36,6 +40,8 @@ class TenantBase:
         self.private_dns = f"internal.{self.federated_dns}"
         self.certificate_arn = certificate_arn
         self._infrastructure_type = infrastructure_type
+        self._serverless_blueprint = serverless_blueprint
+        self.validate_serverless_blueprint()
         self.ip_private_ranges = ip_private_ranges
         self.validate_ip_private_ranges()
         self.prefix_list_cidrs = prefix_list_cidrs
@@ -61,6 +67,24 @@ class TenantBase:
                     "prefix_list_cidrs must be defined for "
                     f"{self._infrastructure_type.value} infrastructure type"
                 )
+
+    def validate_serverless_blueprint(self):
+        if self._serverless_blueprint is None:
+            return
+        if self._infrastructure_type != InfrastructureTypes.SERVERLESS:
+            raise ValueError(
+                "serverless_blueprint is only valid for the "
+                f"{InfrastructureTypes.SERVERLESS.value} infrastructure type, "
+                f"not {self._infrastructure_type.value}"
+            )
+        if not isinstance(self._serverless_blueprint, ServerlessBlueprint):
+            raise ValueError("serverless_blueprint must be a ServerlessBlueprint")
+
+    @property
+    def serverless_blueprint(self) -> ServerlessBlueprint:
+        if self._serverless_blueprint is None:
+            raise ValueError("Serverless blueprint is not defined for this tenant")
+        return self._serverless_blueprint
 
     def _builder_blueprints(
         self,
