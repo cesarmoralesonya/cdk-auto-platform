@@ -1,0 +1,7 @@
+# test harness: aws_cdk.assertions ships with aws-cdk-lib, so pytest is the only addition
+aws-cdk-lib
+constructs
+pydantic
+cryptography
+python-dotenv
+pytest
