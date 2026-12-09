@@ -16,12 +16,12 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Synthesise a stack shaped like iden-q `DatabaseStack` (same scope and construct ids) with the 14 specs:
+- [ ] 3.1 (deferred to adopt-table-components, needs the iden-q inventory) Synthesise a stack shaped like iden-q `DatabaseStack` (same scope and construct ids) with the 14 specs:
   14 tables, 23 GSIs, and the 14 logical IDs equal to the ones pinned in iden-q's inventory
 - [x] 3.2 Synthesise the xtellaris shape (single, 6 GSIs)
 - [x] 3.3 `openspec validate add-dynamodb-table-components` passes
 
 ## 4. Release
 
-- [ ] 4.1 Bump, publish to PyPI, record the exact version in `adopt-table-components`
-- [ ] 4.2 Fill the Log in `design.md`; merge and archive
+- [ ] 4.1 (deferred) Bump, publish to PyPI, record the exact version in `adopt-table-components`
+- [x] 4.2 Fill the Log in `design.md`; merge and archive
