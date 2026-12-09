@@ -1,16 +1,16 @@
 ## 1. Tests first
 
-- [ ] 1.1 Failing tests for house defaults per environment
-- [ ] 1.2 Failing tests for logical ID preservation, using a consumer shaped scope and id
-- [ ] 1.3 Failing tests for the three index limit errors and their wording
-- [ ] 1.4 Failing tests for the mode lock, including a missing manifest on first deploy and specs and manifest
+- [x] 1.1 Failing tests for house defaults per environment
+- [x] 1.2 Failing tests for logical ID preservation, using a consumer shaped scope and id
+- [x] 1.3 Failing tests for the three index limit errors and their wording
+- [x] 1.4 Failing tests for the mode lock, including a missing manifest on first deploy and specs and manifest
   edited together
-- [ ] 1.5 Failing test with the ltzvf `TableSchema` as the contract
+- [x] 1.5 Failing test with the ltzvf `TableSchema` as the contract
 
 ## 2. Implementation
 
-- [ ] 2.1 `TableSpec`, `TableSchemaLike`, `DynamoTable` (a `dynamodb.Table` subclass, no wrapper construct)
-- [ ] 2.2 `MultiTable`, `SingleTable` (functions), `check_against_manifest` taking the base manifest
+- [x] 2.1 `TableSpec`, `TableSchemaLike`, `DynamoTable` (a `dynamodb.Table` subclass, no wrapper construct)
+- [x] 2.2 `MultiTable`, `SingleTable` (functions), `check_against_manifest` taking the base manifest
 - [ ] 2.3 `docs/dynamodb-tables.md`: the limits, why they exist, how to ship several indexes safely, the manifest and
   the `describe-table` verification command
 
