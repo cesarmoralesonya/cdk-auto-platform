@@ -44,4 +44,8 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- 1.1 and 2.1: the strategy also checks the route groups it receives, because the typed model alone lets a group name another pool, another mechanism or a usage plan. Each of those raises, so a token from a pool the group did not name never passes.
+- 2.1: the identity source is required as well as the TTL, since it is the cache key. A spec with no protected group raises, because an authorizer nothing references fails at synth in the CDK anyway.
+- 2.1: an id and a construct cannot be compared at synth, so a group that names an id while the pug binds a construct is accepted. Not fixable in infrastructure code.
+- 3.3: the pug creates no IAM resource; the Cognito authorizer needs no invoke permission.
+- Not done here: 4.1 and 4.2 belong to the owner (release workflow, merge and archive).
