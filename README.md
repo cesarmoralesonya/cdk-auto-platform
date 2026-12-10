@@ -43,6 +43,7 @@ pip install -e .
 - **Static site hosting**: Private bucket behind CloudFront with alias records (`docs/static-site.md`)
 - **Lambda authorizer**: Request authorizer with explicit cache TTL, identity sources and fail mode (`docs/lambda-authorizer.md`)
 - **Usage plans**: Per caller plans with the narrow grant to issue API keys at runtime, never a key in a template (`docs/usage-plans.md`)
+- **Serverless composition**: One declaration of style (synchronous or event driven) and authentication builds the platform; any valid pair works (`docs/serverless-composition.md`)
 - **Lambda build context**: Derive per image asset exclusions from a Dockerfile (see `docs/lambda-build-context.md`)
 
 ## Development

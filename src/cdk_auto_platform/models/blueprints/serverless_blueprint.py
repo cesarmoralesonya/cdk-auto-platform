@@ -1,6 +1,7 @@
 from enum import Enum
-from typing import Sequence, Union
+from typing import Optional, Sequence, Union
 
+from cdk_auto_platform.models.stacks.serverless_architecture import ServerlessArchitecture
 from cdk_auto_platform.packages.dynamodb_tables.table_spec import TableSpec
 
 
@@ -16,6 +17,7 @@ class ServerlessBlueprint:
         self,
         persistence_mode: Union[PersistenceMode, str, None] = None,
         tables: Sequence[TableSpec] = (),
+        architecture: Optional[ServerlessArchitecture] = None,
     ):
         valid = [m.value for m in PersistenceMode]
         try:
@@ -31,3 +33,6 @@ class ServerlessBlueprint:
         if dupes:
             raise ValueError(f"duplicate table names: {dupes}")
         self.tables = tuple(tables)
+        if architecture is not None and not isinstance(architecture, ServerlessArchitecture):
+            raise ValueError("architecture must be a ServerlessArchitecture")
+        self.architecture = architecture
