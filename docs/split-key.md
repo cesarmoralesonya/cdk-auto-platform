@@ -43,7 +43,7 @@ SplitKey(
 )
 ```
 
-- `logical_id` and `alias_logical_id` must be non-empty strings of letters and digits, or synth raises `ValueError`.
+- `logical_id` and `alias_logical_id` must be non-empty strings of letters and digits, at most 255 characters (the CloudFormation limit), or synth raises `ValueError`.
   `alias_logical_id` needs an `alias`. Without them the ids are those of 2.3.0 (the key is a child named `Key`).
 - **Uniqueness is yours.** The construct sees only its own subtree, so it cannot detect two resources in one stack
   with the same logical id. Check the deployed ids against your other resources.

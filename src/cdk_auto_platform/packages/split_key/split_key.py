@@ -37,14 +37,15 @@ class SplitKeySpec(str, Enum):
 _MIN_PENDING_DAYS = 7
 _MAX_PENDING_DAYS = 30
 _LOGICAL_ID = re.compile(r"[A-Za-z0-9]+")
+_MAX_LOGICAL_ID_LENGTH = 255  # CloudFormation rejects a longer logical id at deploy
 
 
 def _check_logical_id(argument: str, value: Optional[str]) -> None:
     if value is None:
         return
-    if not isinstance(value, str) or not _LOGICAL_ID.fullmatch(value):
+    if not isinstance(value, str) or len(value) > _MAX_LOGICAL_ID_LENGTH or not _LOGICAL_ID.fullmatch(value):
         raise ValueError(
-            f"SplitKey {argument} must be a non-empty string of letters and digits "
+            f"SplitKey {argument} must be a non-empty string of at most {_MAX_LOGICAL_ID_LENGTH} letters and digits "
             f"(what CloudFormation accepts), got {value!r}."
         )
 
