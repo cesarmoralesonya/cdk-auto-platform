@@ -1,7 +1,7 @@
 # Functional analysis: composable infrastructure architectures in cdk-auto-platform
 
 Source: `00-transcript.md` (typed text, 2026-12-10), transcript reviewed: no, language: es
-Validated: no (Gate A pending)
+Validated: yes (owner answers of 2026-12-10, see below)
 Follow-up of: `docs/discovery/iac-capability` (marketplace repository, patterns P1 to P5), which is not in this
 environment and was not re-read. Five of its changes are already proposed here (`scope-github-oidc-trust`,
 `add-deterministic-references`, `add-lambda-build-context`, `add-lambda-observability`, `add-split-key-construct`).
@@ -113,6 +113,28 @@ Read on 2026-12-10 in the local checkouts. The graph was not used, so a file mov
 | Q10 | The xtellaris gap (no authorizer when `user_pool_id` is absent): fix in xtellaris now, or only make the library refuse it? | (a) the library refuses and xtellaris fixes it when it adopts; (b) a separate fix in xtellaris first, in its own PR | **b** (it is a live exposure, not a design point) |
 | Q11 | Ceiling for the non functional stage: nothing was said | use the skill premise (zero to about a million users, serverless, cost penalty accepted and bounded); or give numbers (users, requests per second, partners and keys) | **the premise** |
 | Q12 | Where does the work live? | `cdk-auto-platform` (this folder) for the library and one adoption change in each product | **this folder** |
+
+## Owner answers (Gate A, 2026-12-10)
+Heard from the owner, in his words; the right column is how the analysis reads it from now on.
+
+| Q | Answer | Reading used from here on |
+| --- | --- | --- |
+| Q1 | "todo lo reutilizable de iden-q y xtellaris" | Scope is every reusable infrastructure artifact of both products, not only authentication |
+| Q2 | "todo y es importante aplicar la distribución de stacks que hace iden-q a toda la librería" | Catalogue of constructs and a builder on top; the iden-q split of one stack per concern becomes the layout of the whole library |
+| Q3 | "solo usage plans con api keys" | Certificates (mTLS) are out of scope. C7 is dropped |
+| Q4 | "ambos reusando la arquitectura soa asíncrona y por eventos" | Middlewares are internal and external machine callers; they enter through the event driven architecture (assumed meaning, to confirm at Gate B) |
+| Q5 | "Cognito, authorizer, usage plan" | Model and build these three. Public routes stay a per route declaration, not a mechanism (assumption) |
+| Q6 | "ambos y seguir el concepto plug and play, packages, builds, lo que marca la librería con los blueprints" | A document plus typed models; components follow the library's models, modules, packages, build and blueprint layers |
+| Q7 | "solo genérico" | Product specific helpers (Stripe, token MAC, mesh, web push) stay in iden-q |
+| Q8 | "sí" | Adopting iden-q changes nothing that is deployed: zero diff, same logical ids |
+| Q9 | "sí" (sent after the first round) | The five open changes stay as proposed and are built first where this work needs them |
+| Q10 | "no, déjalo; xtellaris por ahora no lo tocamos. Sí traducimos a artefactos reutilizables, pero no tocamos nada y solo dejamos specs de lo que encontremos" | xtellaris is read only. Its artifacts become library components; no change, fix or adoption PR in xtellaris. What is found (the open API when `user_pool_id` is missing, for one) is written as library requirements and findings |
+| Q11 | "la premisa, pero siempre documentando la limitación de serverless de precio/usuarios y poniendo esa información en el synth" | Zero to about a million users; each blueprint documents where serverless stops being the cheapest and `cdk synth` prints it |
+| Q12 | "correcto, pero no tocamos xtellaris" | Work lives in `cdk-auto-platform`, plus one adoption change in iden-q; none in xtellaris |
+
+Consequences: C7 (certificates) removed; C10 (xtellaris consumes the components) removed; a new capability **C12**,
+`synth` reports the serverless price and user limits of the chosen blueprint (Q11); a new capability **C13**, the
+library layout follows the iden-q stack split (Q2).
 
 ## Terms heard
 | Heard as | Probably | Confirmed |
