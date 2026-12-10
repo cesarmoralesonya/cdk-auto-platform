@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- `DomainEvents` (`cdk_auto_platform.packages.domain_events`): one SNS topic and, per consumer, a queue filtered on an event type attribute, a dead letter queue with a required `max_receive_count`, SQS managed encryption unless a key is given, an event source mapping with an explicit batch size and an opt in dead letter depth alarm. Additive; see `docs/domain-events.md`.
+
 ### Breaking changes
 
 - `GitHubOidc` now requires `repositories` (a non empty list of `owner/repo`) and accepts an optional `environments` list. The role trust policy now conditions on `sub` as well as `aud`. Version 1 trusted every repository on github.com.

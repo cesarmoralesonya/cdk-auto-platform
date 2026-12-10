@@ -479,3 +479,23 @@ def test_no_sns_statement_is_added_to_a_key_policy_when_the_default_encryption_i
     stack = new_stack()
     build(stack)
     template(stack).resource_count_is("AWS::KMS::Key", 0)
+
+
+# The fixture of an adopter: the whole template is pinned, so a change is a deliberate decision
+
+
+def test_the_adopter_fixture_template_is_pinned():
+    from tests.helpers import assert_matches_snapshot
+
+    stack = new_stack()
+    key = kms.Key(stack, "Key")
+    ops = sns.Topic(stack, "Ops")
+    fn = function(stack)
+    build(
+        stack,
+        consumer(function=fn, ids=ADOPTER_IDS, encryption_key=key),
+        consumer("shipping", event_types=("order.shipped",), max_receive_count=3, batch_size=1),
+        topic_logical_id="OrdersTopic",
+        dead_letter_alarm=DeadLetterAlarmSpec(alarm_topic=ops),
+    )
+    assert_matches_snapshot(template(stack).to_json()["Resources"], "domain_events")
