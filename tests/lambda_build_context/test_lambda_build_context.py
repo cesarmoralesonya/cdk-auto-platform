@@ -201,3 +201,34 @@ def test_package_carries_no_product_string():
     ]
     assert offenders == []
     assert list(PACKAGE_DIR.rglob("build_context.py")), "module not found"
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        "RUN --mount=type=bind,target=/ctx cp -r /ctx/shared /app/shared",
+        "RUN --mount=target=/ctx,type=bind cp -r /ctx/shared /app/shared",
+    ],
+)
+def test_a_bind_mount_of_the_context_needs_the_whole_context(tmp_path, run):
+    root = make_repo(tmp_path, f"FROM python:3.12\nCOPY fn_a/handler.py /app/\n{run}\n")
+    assert lambda_context_exclusions("fn_a/Dockerfile", root) == []
+
+
+def test_a_bind_mount_from_another_stage_or_a_cache_mount_is_not_a_context_need(tmp_path):
+    dockerfile = (
+        "FROM python:3.12\nCOPY fn_a/handler.py /app/\n"
+        "RUN --mount=type=bind,from=build,target=/b cp /b/x /app/\n"
+        "RUN --mount=type=cache,target=/root/.cache pip install x\n"
+    )
+    root = make_repo(tmp_path, dockerfile)
+    assert "other" in lambda_context_exclusions("fn_a/Dockerfile", root)
+
+
+def test_a_wildcard_matching_a_symlink_that_leaves_the_root_is_refused(tmp_path):
+    root = make_repo(tmp_path / "repo", "FROM x\nCOPY lin* /x\n")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (root / "link").symlink_to(outside)
+    with pytest.raises(ValueError, match="outside the root"):
+        lambda_context_exclusions("fn_a/Dockerfile", root)
