@@ -70,7 +70,7 @@ def test_empty_list_raises():
 
 
 # Scenario: wildcard and malformed entries
-@pytest.mark.parametrize("bad", ["*", "acme/*", "*/app", "acme/ap?p", "acme", "acme/app/extra", "", " acme/app", "acme/app:*", "repo:acme/app"])
+@pytest.mark.parametrize("bad", ["*", "acme/*", "*/app", "acme/ap?p", "acme", "acme/app/extra", "", " acme/app", "acme/app:*", "repo:acme/app", "acme/app\n"])
 def test_wildcards_and_malformed_entries_raise(bad):
     with pytest.raises(ValueError):
         synth(repositories=[bad])
@@ -86,7 +86,7 @@ def test_a_bare_string_is_not_a_list():
         synth(repositories="acme/app")
 
 
-@pytest.mark.parametrize("bad", ["", "*", "pro*d", "a:b", " prod"])
+@pytest.mark.parametrize("bad", ["", "*", "pro*d", "a:b", " prod", "prod\n"])
 def test_bad_environment_names_raise(bad):
     with pytest.raises(ValueError, match="environment"):
         synth(repositories=["acme/app"], environments=[bad])
