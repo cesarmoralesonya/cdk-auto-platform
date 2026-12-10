@@ -44,4 +44,8 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- 2026-12-10, task 1.2: prices and limits re-read against the provider pages. Confirmed: API Gateway $3.50 per million (first 333 million), Lambda $0.20 per million and $0.0000166667 per GB second, DynamoDB $0.125 and $0.625 per million, Cognito Essentials $0.015 and Plus $0.020 per user with a 10,000 free allowance, SQS payload and 64 KB billing chunk, API Gateway quotas (10,000 API keys not adjustable, 300 usage plans, 10 plans per key, 10 MB payload, burst 5,000 with 1,250 in some newer Regions), Lambda 1,000 concurrency. The integration timeout of 29,000 ms is now listed as adjustable for Regional and private APIs, which the discovery said was fixed; the constant records it.
+- Not re-read, carried from `02-nonfunctional.md` with a `note` on the constant: the SQS price, the authorizer cache maximum and the DynamoDB partition limits (the pages are JavaScript shells or did not show the value), and the Fargate rates (from AWS blogs, not in the pricing page text).
+- The 12 million crossover is 12.0 from $72.08 / $5.98 per million, so the report prints it rounded to a whole million.
+- A report on a stale fixture emits one warning per stale constant, so a fully stale module warns about every constant. The release that refreshes the constants clears them together.
+- No new resource and no IAM grant: the template equality test covers task 3.2, and task 3.3 has nothing to simulate.
