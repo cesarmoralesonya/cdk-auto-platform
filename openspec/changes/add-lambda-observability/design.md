@@ -26,4 +26,13 @@ Observability is the feature. Failure mode: an empty list or duplicate function 
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+Each task writes what it taught that this design did not say.
+
+- 1.1, 2.1: `fn.function_name` is a token even when a name is set, so the duplicate check reads the name from the
+  underlying CloudFormation resource and falls back to the construct id. Alarm dimensions are therefore references,
+  not literals, in the synthesised template.
+- 2.1: a function does not expose its timeout once imported, so the duration alarm needs an explicit `timeouts`
+  entry (keyed by name, or construct id when unnamed) and raises without it, in line with failing closed.
+- 3.2: the CloudWatch quotas pages (cloudwatch_limits and cw_region) list 200 Metrics Insights alarms and 15,000
+  PromQL alarms per Region and no row for standard alarms or dashboards. The standard alarm quota is therefore not
+  confirmed against the documentation; the docs tell the consumer to read it in Service Quotas.
