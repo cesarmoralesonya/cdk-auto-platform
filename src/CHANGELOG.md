@@ -10,6 +10,8 @@
 - `StaticSite` (`cdk_auto_platform.packages.static_site`): a private bucket behind a CloudFront distribution with alias records. Requires a certificate, a hosted zone and domain names; SPA error responses are opt in. See `docs/static-site.md`.
 ### New
 
+- `CognitoAuthorizerPug` (`cdk_auto_platform.modules.cognito_authorizer`): the managed user pool authorizer as a `RouteAuthorization` strategy for `RestApiPackage`. A missing, empty or foreign user pool raises at synth and the cache TTL and identity source are required, so an API never deploys public by omission. Additive; see `docs/cognito-authorizer.md`.
+
 - `DomainEvents` (`cdk_auto_platform.packages.domain_events`): one SNS topic and, per consumer, a queue filtered on an event type attribute, a dead letter queue with a required `max_receive_count`, SQS managed encryption unless a key is given, an event source mapping with an explicit batch size and an opt in dead letter depth alarm. Additive; see `docs/domain-events.md`.
 
 ### Breaking changes
