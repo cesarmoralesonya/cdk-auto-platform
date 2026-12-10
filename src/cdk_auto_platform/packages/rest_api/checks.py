@@ -14,6 +14,15 @@ def _matching(value: Any, pattern: "re.Pattern", message: str) -> str:
     return value
 
 
+INVOKE_PERMISSIONS = ("per_route", "per_function")
+
+
+def check_invoke_permissions(value: Any) -> str:
+    if not (isinstance(value, str) and value in INVOKE_PERMISSIONS):
+        raise ValueError(f"invoke_permissions must be one of {' or '.join(map(repr, INVOKE_PERMISSIONS))}, not {value!r}.")
+    return value
+
+
 def check_feature(name: Any, what: str = "feature") -> str:
     return _matching(name, _FEATURE, f"{what} {name!r} is not a valid feature name: use letters, digits, '-' and '_' (a single path segment).")
 

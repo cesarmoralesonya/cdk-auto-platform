@@ -24,6 +24,7 @@ class Settings:
     stage_logical_id: Optional[str]
     authorizer_logical_id: Optional[str]
     rest_api_name: Optional[str]
+    invoke_permissions: str
 
 
 def validate(**raw: Any) -> Settings:
@@ -47,6 +48,7 @@ def validate(**raw: Any) -> Settings:
         stage_logical_id=checks.check_logical_id(raw["stage_logical_id"], "stage_logical_id"),
         authorizer_logical_id=checks.check_logical_id(raw["authorizer_logical_id"], "authorizer_logical_id"),
         rest_api_name=raw["rest_api_name"],
+        invoke_permissions=checks.check_invoke_permissions(raw["invoke_permissions"]),
     )
 
 
