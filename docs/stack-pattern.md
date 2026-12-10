@@ -61,7 +61,9 @@ grant_authorizer_invoke_account_scoped(auth_fn)  # same, for a REQUEST authorize
   (two slashes), which the `*/*/*/*` of `grant_invoke_account_scoped` does NOT match: applying that grant to an
   authorizer makes every protected route answer 500. The authorizer grant uses `<region>:<account>:*/authorizers/*`
   and sets `SourceAccount`. Its default permission id is `ApiGatewayAuthorizerInvoke`, so a function can hold both
-  grants. It admits every authorizer of the account and region, with the same trust caveat as above. The template
+  grants. It admits every authorizer of the account and region, with the same trust caveat as above. `*` crosses slashes in
+  ArnLike, so `*/authorizers/*` also matches an integration ARN like `a1/prod/GET/authorizers/x` if the same function is
+  also an integration target on a path containing `authorizers`. The template
   is tested against the documented ARN format only; acceptance by a real API Gateway needs a deploy and is not
   verified by the tests. A product that keeps a local authorizer grant under another logical id can migrate by
   passing that id as `permission_id` to keep the resource name.

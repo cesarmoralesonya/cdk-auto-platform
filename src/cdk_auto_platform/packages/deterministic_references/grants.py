@@ -42,9 +42,9 @@ def grant_authorizer_invoke_account_scoped(
 
     API Gateway invokes an authorizer with the source ARN arn:{partition}:execute-api:{region}:{account}:
     {api-id}/authorizers/{authorizer-id}, which the integration form `*/*/*/*` does not match. The source ARN here is
-    `*/authorizers/*` within the account and region of the function's stack. The default permission id differs from
+    `*/authorizers/*` within the account and region of the function's stack. `*` crosses slashes in ArnLike, so it
+    also matches an integration ARN such as `a1/prod/GET/authorizers/x` when the same function is an integration
+    target on a path containing `authorizers`. The default permission id differs from
     grant_invoke_account_scoped so both can sit on one function.
     """
-    pattern = "*/authorizers/*"
-    grant = _grant(function, permission_id, pattern)
-    return grant
+    return _grant(function, permission_id, "*/authorizers/*")
