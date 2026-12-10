@@ -160,3 +160,177 @@ def test_no_alias_or_name_is_invented():
 def test_package_carries_no_product_string(needle):
     for path in PACKAGE.rglob("*.py"):
         assert needle not in path.read_text().lower(), f"{needle} in {path}"
+
+
+# Requirement: a deployed key keeps its logical ids
+DEFAULT_ML_DSA_TEMPLATE = {
+    "KKey82102253": {
+        "Type": "AWS::KMS::Key",
+        "DeletionPolicy": "Retain",
+        "UpdateReplacePolicy": "Retain",
+        "Properties": {
+            "Description": "d",
+            "EnableKeyRotation": False,
+            "KeyPolicy": {
+                "Statement": [
+                    {
+                        "Action": "kms:*",
+                        "Effect": "Allow",
+                        "Principal": {
+                            "AWS": {
+                                "Fn::Join": [
+                                    "",
+                                    ["arn:", {"Ref": "AWS::Partition"}, ":iam::", {"Ref": "AWS::AccountId"}, ":root"],
+                                ]
+                            }
+                        },
+                        "Resource": "*",
+                    }
+                ],
+                "Version": "2012-10-17",
+            },
+            "KeySpec": "ML_DSA_44",
+            "KeyUsage": "SIGN_VERIFY",
+            "PendingWindowInDays": 30,
+        },
+    },
+    "KKeyAlias2D1CA3B9": {
+        "Type": "AWS::KMS::Alias",
+        "Properties": {"AliasName": "alias/a/b", "TargetKeyId": {"Fn::GetAtt": ["KKey82102253", "Arn"]}},
+    },
+}
+
+
+def resources(stack: Stack) -> dict:
+    return Template.from_stack(stack).to_json()["Resources"]
+
+
+def test_default_template_is_exactly_the_2_3_0_one():
+    stack = new_stack()
+    SplitKey(stack, "K", spec="ML_DSA_44", alias="alias/a/b", description="d")
+    assert resources(stack) == DEFAULT_ML_DSA_TEMPLATE
+
+
+def test_ids_are_pinned_and_the_alias_keeps_its_name():
+    stack = new_stack()
+    SplitKey(
+        stack,
+        "K",
+        spec="HMAC_256",
+        alias="alias/a/b",
+        logical_id="AccessTokenMacKey2FDD4E35",
+        alias_logical_id="AccessTokenMacKeyAliasC9328771",
+    )
+    res = resources(stack)
+    assert set(res) == {"AccessTokenMacKey2FDD4E35", "AccessTokenMacKeyAliasC9328771"}
+    assert res["AccessTokenMacKeyAliasC9328771"]["Properties"]["AliasName"] == "alias/a/b"
+    assert res["AccessTokenMacKeyAliasC9328771"]["Properties"]["TargetKeyId"] == {
+        "Fn::GetAtt": ["AccessTokenMacKey2FDD4E35", "Arn"]
+    }
+
+
+def test_only_the_key_id_pinned_leaves_the_alias_id_alone():
+    stack = new_stack()
+    SplitKey(stack, "K", spec="HMAC_256", alias="alias/a/b", logical_id="Pinned")
+    assert set(resources(stack)) == {"Pinned", "KKeyAlias2D1CA3B9"}
+
+
+def test_grants_reference_the_pinned_id():
+    stack = new_stack()
+    key = SplitKey(stack, "K", spec="HMAC_256", logical_id="Pinned")
+    key.grant_verify(role(stack, "Verifier"))
+    assert '"Pinned"' in json.dumps(resources(stack))
+
+
+@pytest.mark.parametrize("argument", ["logical_id", "alias_logical_id"])
+@pytest.mark.parametrize("bad", ["", "has-dash", "has space", "under_score", "ñandú", "a.b"])
+def test_an_unusable_logical_id_raises_naming_the_argument(argument, bad):
+    with pytest.raises(ValueError) as err:
+        SplitKey(new_stack(), "K", spec="HMAC_256", alias="alias/a/b", **{argument: bad})
+    assert argument in str(err.value)
+    assert "letters and digits" in str(err.value)
+
+
+def test_alias_logical_id_without_an_alias_raises():
+    with pytest.raises(ValueError) as err:
+        SplitKey(new_stack(), "K", spec="HMAC_256", alias_logical_id="AliasId")
+    assert "alias_logical_id" in str(err.value)
+    assert "alias" in str(err.value)
+
+
+# Requirement: key properties can be omitted
+@pytest.mark.parametrize(
+    "kwargs,rotation,window",
+    [
+        ({"enable_key_rotation": None, "pending_window_days": None}, None, None),
+        ({"enable_key_rotation": None}, None, 30),
+        ({"pending_window_days": None}, False, None),
+        ({}, False, 30),
+    ],
+)
+def test_none_omits_each_property_independently_and_defaults_stay(kwargs, rotation, window):
+    stack = new_stack()
+    SplitKey(stack, "K", spec="HMAC_256", **kwargs)
+    props = next(iter(Template.from_stack(stack).find_resources("AWS::KMS::Key").values()))["Properties"]
+    assert props.get("EnableKeyRotation") == rotation
+    assert props.get("PendingWindowInDays") == window
+
+
+@pytest.mark.parametrize("days", [0, 6, 31, -1])
+def test_a_window_out_of_range_is_still_refused_with_other_options_set(days):
+    with pytest.raises(ValueError):
+        SplitKey(new_stack(), "K", spec="HMAC_256", enable_key_rotation=None, pending_window_days=days)
+
+
+# Requirement: verify can exclude the public key
+@pytest.mark.parametrize(
+    "spec,kwargs,expected",
+    [
+        ("ML_DSA_44", {"include_public_key": False}, {"kms:Verify"}),
+        ("ML_DSA_44", {}, {"kms:Verify", "kms:GetPublicKey"}),
+        ("HMAC_256", {"include_public_key": True}, {"kms:VerifyMac"}),
+        ("HMAC_256", {"include_public_key": False}, {"kms:VerifyMac"}),
+    ],
+)
+def test_verify_actions_follow_include_public_key(spec, kwargs, expected):
+    stack = new_stack()
+    SplitKey(stack, "K", spec=spec).grant_verify(role(stack, "Verifier"), **kwargs)
+    assert actions_of(Template.from_stack(stack), "Verifier") == expected
+
+
+# Requirement: a deployed key can be reproduced exactly
+@pytest.mark.parametrize(
+    "spec,key_id,alias_id",
+    [
+        ("HMAC_256", "AccessTokenMacKey2FDD4E35", "AccessTokenMacKeyAliasC9328771"),
+        ("ML_DSA_44", "QuotaSigningKey5A1B2C3D", "QuotaSigningKeyAlias7E8F9A0B"),
+    ],
+)
+def test_the_full_option_set_equals_a_hand_built_key(spec, key_id, alias_id):
+    alias = "alias/acme/deployed"
+    mine = new_stack()
+    SplitKey(
+        mine,
+        "Whatever",
+        spec=spec,
+        alias=alias,
+        description="deployed key",
+        removal_policy=RemovalPolicy.RETAIN,
+        logical_id=key_id,
+        alias_logical_id=alias_id,
+        enable_key_rotation=None,
+        pending_window_days=None,
+    )
+    hand_stack = new_stack()
+    hand = kms.Key(
+        hand_stack,
+        "Hand",
+        key_spec=kms.KeySpec(spec),
+        key_usage=kms.KeyUsage.GENERATE_VERIFY_MAC if spec.startswith("HMAC") else kms.KeyUsage.SIGN_VERIFY,
+        alias=alias,
+        description="deployed key",
+        removal_policy=RemovalPolicy.RETAIN,
+    )
+    hand.node.default_child.override_logical_id(key_id)
+    hand.node.find_child("Alias").node.default_child.override_logical_id(alias_id)
+    assert resources(mine) == resources(hand_stack)

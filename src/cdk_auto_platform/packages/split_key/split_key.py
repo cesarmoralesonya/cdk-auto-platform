@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from enum import Enum
 from typing import Optional
 
@@ -35,6 +36,17 @@ class SplitKeySpec(str, Enum):
 
 _MIN_PENDING_DAYS = 7
 _MAX_PENDING_DAYS = 30
+_LOGICAL_ID = re.compile(r"[A-Za-z0-9]+")
+
+
+def _check_logical_id(argument: str, value: Optional[str]) -> None:
+    if value is None:
+        return
+    if not isinstance(value, str) or not _LOGICAL_ID.fullmatch(value):
+        raise ValueError(
+            f"SplitKey {argument} must be a non-empty string of letters and digits "
+            f"(what CloudFormation accepts), got {value!r}."
+        )
 
 
 def _coerce_spec(spec: object) -> SplitKeySpec:
@@ -54,6 +66,10 @@ class SplitKey(Construct):
     The key policy is the CDK default (it delegates to IAM for the account) and the grants attach identity
     policies only, so a verifier never receives a signing action. Grants work for principals of the key's own
     account; a cross account grantee needs its own key policy statement, which this construct does not add.
+
+    To take over a key that is already deployed, pin its logical ids with ``logical_id`` and ``alias_logical_id`` and
+    pass ``None`` for ``enable_key_rotation`` and ``pending_window_days`` when the deployed template has neither. A
+    logical id must be unique in the stack; the construct sees only its own subtree and does not check that.
     """
 
     def __init__(
@@ -65,11 +81,18 @@ class SplitKey(Construct):
         alias: Optional[str] = None,
         description: Optional[str] = None,
         removal_policy: RemovalPolicy = RemovalPolicy.RETAIN,
-        pending_window_days: int = _MAX_PENDING_DAYS,
+        pending_window_days: Optional[int] = _MAX_PENDING_DAYS,
+        enable_key_rotation: Optional[bool] = False,
+        logical_id: Optional[str] = None,
+        alias_logical_id: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
         key_spec = _coerce_spec(spec)
-        if not _MIN_PENDING_DAYS <= pending_window_days <= _MAX_PENDING_DAYS:
+        _check_logical_id("logical_id", logical_id)
+        _check_logical_id("alias_logical_id", alias_logical_id)
+        if alias_logical_id is not None and not alias:
+            raise ValueError("SplitKey alias_logical_id needs an alias: pass alias or drop alias_logical_id.")
+        if pending_window_days is not None and not _MIN_PENDING_DAYS <= pending_window_days <= _MAX_PENDING_DAYS:
             raise ValueError(
                 f"pending_window_days must be between {_MIN_PENDING_DAYS} and {_MAX_PENDING_DAYS}, "
                 f"got {pending_window_days}."
@@ -83,9 +106,14 @@ class SplitKey(Construct):
             alias=alias,
             description=description,
             removal_policy=removal_policy,
-            pending_window=Duration.days(pending_window_days),
-            enable_key_rotation=False,  # KMS rotates symmetric encryption keys only
+            pending_window=None if pending_window_days is None else Duration.days(pending_window_days),
+            enable_key_rotation=enable_key_rotation,  # False by default: KMS rotates symmetric encryption keys only
         )
+        if logical_id is not None:
+            self.key.node.default_child.override_logical_id(logical_id)  # type: ignore[union-attr]
+        if alias_logical_id is not None:
+            alias_resource = self.key.node.find_child("Alias").node.default_child
+            alias_resource.override_logical_id(alias_logical_id)  # type: ignore[union-attr]
 
     @property
     def key_arn(self) -> str:
@@ -95,6 +123,10 @@ class SplitKey(Construct):
         action = "kms:GenerateMac" if self.spec.is_mac else "kms:Sign"
         return iam.Grant.add_to_principal(grantee=grantee, actions=[action], resource_arns=[self.key.key_arn])
 
-    def grant_verify(self, grantee: iam.IGrantable) -> iam.Grant:
-        actions = ["kms:VerifyMac"] if self.spec.is_mac else ["kms:Verify", "kms:GetPublicKey"]
+    def grant_verify(self, grantee: iam.IGrantable, *, include_public_key: bool = True) -> iam.Grant:
+        """Grant the verify half; ``include_public_key=False`` omits ``kms:GetPublicKey`` (a MAC key is unaffected)."""
+        if self.spec.is_mac:
+            actions = ["kms:VerifyMac"]
+        else:
+            actions = ["kms:Verify", "kms:GetPublicKey"] if include_public_key else ["kms:Verify"]
         return iam.Grant.add_to_principal(grantee=grantee, actions=actions, resource_arns=[self.key.key_arn])
