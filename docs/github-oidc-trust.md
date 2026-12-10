@@ -8,7 +8,7 @@ GitHubOidc(scope, repositories=["owner/repo"], environments=["prod"])
 ```
 
 - `repositories` is required and must not be empty. Each entry is `owner/repo`. Wildcards are refused.
-- Without `environments` the trust accepts `repo:owner/repo:*`.
+- Without `environments` the trust accepts `repo:owner/repo:*`. This is the WEAKER mode: any branch, tag or pull request workflow of a listed repository can assume the role, so it is as trusted as write access to that repository. Pass `environments` for any role that deploys, and protect those GitHub environments with required reviewers.
 - With `environments` the trust accepts only `repo:owner/repo:environment:<env>` for each pair.
 - Calling the construct without `repositories` raises at synth and shows the new call.
 
