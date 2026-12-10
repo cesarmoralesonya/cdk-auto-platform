@@ -5,7 +5,7 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 `logical_id` with its validation
+- [ ] 2.1 `logical_id` and `alias_logical_id` with their validation
 - [ ] 2.2 `None` for `enable_key_rotation` and `pending_window_days`, defaults unchanged
 - [ ] 2.3 `include_public_key` on `grant_verify`
 - [ ] 2.4 Docs for the three options and the uniqueness note

@@ -1,19 +1,19 @@
 ## ADDED Requirements
 
-### Requirement: A deployed key keeps its logical id
-`SplitKey` SHALL accept a `logical_id` and render the key resource under exactly that id.
+### Requirement: A deployed key keeps its logical ids
+`SplitKey` SHALL accept a `logical_id` and an `alias_logical_id` and render the key resource and its alias under exactly those ids.
 
-#### Scenario: The id is pinned
-- **WHEN** a `SplitKey` is created with `logical_id="AccessTokenMacKey2FDD4E35"`
-- **THEN** the synthesised template has a KMS key resource with that id and no other KMS key resource
+#### Scenario: The ids are pinned
+- **WHEN** a `SplitKey` is created with `logical_id="AccessTokenMacKey2FDD4E35"` and `alias_logical_id="AccessTokenMacKeyAliasC9328771"`
+- **THEN** the synthesised template has one KMS key resource with the first id and one KMS alias resource with the second, and the alias keeps its `AliasName`
 
 #### Scenario: An unusable id is refused
-- **WHEN** `logical_id` is empty or contains a character other than a letter or a digit
+- **WHEN** `logical_id` or `alias_logical_id` is empty or contains a character other than a letter or a digit
 - **THEN** synth raises a `ValueError` that names the argument and what it accepts
 
-#### Scenario: No id keeps the 2.3.0 id
-- **WHEN** a `SplitKey` is created without `logical_id`
-- **THEN** the logical id is the one 2.3.0 produced for the same scope and construct id
+#### Scenario: No id keeps the 2.3.0 ids
+- **WHEN** a `SplitKey` is created without either
+- **THEN** both logical ids are those 2.3.0 produced for the same scope and construct id
 
 ### Requirement: Key properties can be omitted
 `SplitKey` SHALL accept `None` for `enable_key_rotation` and `pending_window_days` and omit the property from the template.
@@ -49,5 +49,5 @@
 With the options above set, `SplitKey` SHALL render the same key resource as a hand-built `kms.Key` with the same spec, usage, alias, description and removal policy.
 
 #### Scenario: No difference from the hand-built key
-- **WHEN** a `SplitKey` with `logical_id`, `enable_key_rotation=None` and `pending_window_days=None` is synthesised next to a `kms.Key` of the same spec, alias, description and removal policy under that logical id
-- **THEN** the two key resources are equal
+- **WHEN** a `SplitKey` with `logical_id`, `alias_logical_id`, `enable_key_rotation=None` and `pending_window_days=None` is synthesised next to a `kms.Key` of the same spec, alias, description and removal policy under that logical id and alias
+- **THEN** the two key resources and the two aliases are equal
