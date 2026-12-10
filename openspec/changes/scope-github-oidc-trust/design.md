@@ -30,4 +30,7 @@ No new runtime resource. Rollout: consumer upgrades, passes `repositories`, depl
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- 3.2: the CloudFormation reference for `AWS::IAM::Role` states "Update requires: No interruption" for `AssumeRolePolicyDocument` and "Replacement" for `RoleName`. The role name is unchanged, so the update edits the trust document in place.
+- 3.3: IAM `simulate-principal-policy` does not evaluate trust policies, so there is no IAM simulation command for this. `docs/github-oidc-trust.md` gives the owner `get-role` to inspect the condition and an assume test from a listed and an unlisted repository. Not run here.
+- 2.1: `environments=[]` raises rather than meaning "any environment", so an empty list cannot widen the trust. `OneTimePipelinesIamStack` passes `repositories` and `environments` from the GitHub entry of `OidcParams.config`.
+- Version 1 passed `aud` only; `sub` is added as a `StringLike` list, which IAM evaluates as OR across values.

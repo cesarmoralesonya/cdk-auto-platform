@@ -21,3 +21,32 @@ blueprint carries intent only; tables are built by `cdk_auto_platform.packages.d
 - Stacks depend on each other only to order deployment (`add_dependency`).
 - A resource in another stack is referenced by its deterministic name, built from the same name parts.
 - No CloudFormation exports: an export blocks changing or deleting the exporting resource while it is imported.
+
+## Deterministic references
+
+`cdk_auto_platform.packages.deterministic_references` carries the three pieces a stack needs to reference another
+stack without an export. It knows no product: names, accounts and prefixes are parameters.
+
+```python
+from cdk_auto_platform.packages.deterministic_references.grants import grant_invoke_account_scoped
+from cdk_auto_platform.packages.deterministic_references.names import deterministic_name, ssm_parameter_name
+from cdk_auto_platform.packages.deterministic_references.ssm_handoff import SsmArnPublisher, SsmArnReader
+
+name = deterministic_name(("acme", "demo", "dev"), "fn", "orders")           # acme-demo-dev-fn-orders
+path = ssm_parameter_name(("acme", "demo", "dev"), "fn-arn", "orders")       # /acme/demo/dev/fn-arn/orders
+
+SsmArnPublisher(compute_stack, "OrdersArn", parameter_name=path, value=fn.function_arn)
+arn = SsmArnReader(api_stack, "OrdersArn", parameter_name=path).value
+api_stack.add_dependency(compute_stack)
+
+grant_invoke_account_scoped(fn)  # API Gateway may invoke from this account and region, no API id needed
+```
+
+- `deterministic_name` raises when a part is empty, has a character the service refuses, or the name is longer than
+  `max_length` (64 by default, the Lambda limit). Pass `prefix` to keep names that are already deployed: adopting the
+  helper then never renames a resource.
+- Deploy the publishing stack first. A reader deployed before it fails at deploy and the message names the missing
+  parameter. Deleting the publisher breaks every reader, so remove readers first.
+- `grant_invoke_account_scoped` needs a stack with a concrete account and region and raises otherwise. The permission
+  is limited to `apigateway.amazonaws.com` and to this account and region.
+- A writer with `ssm:PutParameter` on the path can redirect an invoke target: scope that permission to the path.

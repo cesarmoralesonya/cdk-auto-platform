@@ -40,6 +40,7 @@ pip install -e .
 - **IAM Management**: Federated identity and role management
 - **Secrets Management**: Secure handling of application secrets
 - **Split Signing Keys**: KMS keys with separate sign and verify grants (`docs/split-key.md`)
+- **Lambda build context**: Derive per image asset exclusions from a Dockerfile (see `docs/lambda-build-context.md`)
 
 ## Development
 
