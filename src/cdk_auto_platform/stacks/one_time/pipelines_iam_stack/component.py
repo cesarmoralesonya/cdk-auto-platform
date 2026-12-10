@@ -46,7 +46,12 @@ class OneTimePipelinesIamStack(Stack):
         for param in oidc_params:
             provider = param.provider
             if provider == OidcProviders.GITHUB:
-                GitHubOidc(self)
+                config = param.config or {}
+                GitHubOidc(
+                    self,
+                    repositories=config.get("repositories"),
+                    environments=config.get("environments"),
+                )
             elif provider == OidcProviders.BITBUCKET:
                 if param.config:
                     workspace = param.config["workspace"]

@@ -1,10 +1,90 @@
+import re
+from typing import Optional, Sequence
+
 from aws_cdk import aws_iam as iam, CfnOutput, Aws
 from constructs import Construct
 
+_REPOSITORY = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0-9._-]+$")
+_ENVIRONMENT = re.compile(r"^[A-Za-z0-9._-]+$")
+_WILDCARDS = ("*", "?")
+
+_MIGRATION = (
+    "Migrate from version 1 by listing the repositories allowed to assume the role: "
+    'GitHubOidc(scope, repositories=["owner/repo"]) and, optionally, '
+    'environments=["prod"] to limit the trust to those GitHub environments.'
+)
+
+
+def _as_list(value, argument: str) -> list:
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise ValueError(f"GitHubOidc: {argument} must be a list of strings. {_MIGRATION}")
+    return list(value)
+
+
+def _validate_repositories(repositories: Optional[Sequence[str]]) -> list:
+    if repositories is None:
+        raise ValueError(
+            "GitHubOidc: repositories is required. Without it the role would trust every "
+            f"repository on github.com. {_MIGRATION}"
+        )
+    items = _as_list(repositories, "repositories")
+    if not items:
+        raise ValueError(f"GitHubOidc: repositories must not be empty. {_MIGRATION}")
+    for item in items:
+        if not isinstance(item, str):
+            raise ValueError(f"GitHubOidc: repositories entries must be strings, got {item!r}.")
+        if any(w in item for w in _WILDCARDS):
+            raise ValueError(
+                f"GitHubOidc: repository {item!r} contains a wildcard; wildcards are refused. "
+                "List each repository as owner/repo."
+            )
+        if not _REPOSITORY.match(item):
+            raise ValueError(f"GitHubOidc: repository {item!r} is not in the form owner/repo.")
+    return items
+
+
+def _validate_environments(environments: Optional[Sequence[str]]) -> Optional[list]:
+    if environments is None:
+        return None
+    items = _as_list(environments, "environments")
+    if not items:
+        raise ValueError(
+            "GitHubOidc: environments must not be empty when given; pass None to trust "
+            "every environment of the listed repositories."
+        )
+    for item in items:
+        if not isinstance(item, str) or not _ENVIRONMENT.match(item):
+            raise ValueError(
+                f"GitHubOidc: environment {item!r} is not valid; use a plain GitHub environment name "
+                "without wildcards or colons."
+            )
+    return items
+
+
+def _subjects(repositories: list, environments: Optional[list]) -> list:
+    if environments is None:
+        return [f"repo:{repo}:*" for repo in repositories]
+    return [f"repo:{repo}:environment:{env}" for repo in repositories for env in environments]
+
 
 class GitHubOidc(Construct):
+    """IAM role assumable from GitHub Actions, scoped to the given repositories.
 
-    def __init__(self, scope: Construct, **kwargs):
+    Args:
+        repositories: required, non empty list of ``owner/repo``. Wildcards are refused.
+        environments: optional list of GitHub environment names. When given, only
+            workflows running in those environments can assume the role.
+    """
+
+    def __init__(
+        self,
+        scope: Construct,
+        repositories: Optional[Sequence[str]] = None,
+        environments: Optional[Sequence[str]] = None,
+        **kwargs,
+    ):
+        repos = _validate_repositories(repositories)
+        envs = _validate_environments(environments)
         super().__init__(scope, "github-oidc", **kwargs)
 
         OIDC_PROVIDER_NAME = "github-oidc-provider"
@@ -31,7 +111,12 @@ class GitHubOidc(Construct):
                             "token.actions.githubusercontent.com:aud": (
                                 "sts.amazonaws.com"
                             )
-                        }
+                        },
+                        "StringLike": {
+                            "token.actions.githubusercontent.com:sub": _subjects(
+                                repos, envs
+                            )
+                        },
                     },
                 }
             ],
