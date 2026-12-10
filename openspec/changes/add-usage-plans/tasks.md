@@ -1,7 +1,7 @@
 ## 1. Tests first
 
-- [ ] 1.1 Failing tests for the five requirements; verify they fail for the right reason
-- [ ] 1.2 List the not verified items of `auth-usage-plans` as the verification debt of the first adopter; verify the list is in the design Log
+- [x] 1.1 Failing tests for the five requirements; verify they fail for the right reason
+- [x] 1.2 List the not verified items of `auth-usage-plans` as the verification debt of the first adopter; verify the list is in the design Log
 
 ## 2. Implementation
 

@@ -48,4 +48,21 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+Each task writes what it taught that this design did not say.
+
+### Verification debt of the first adopter (task 1.2)
+
+Source: the "Not verified" line of `docs/discovery/composable-reference-architectures/04-auth-fit.md` and the Context of this
+design. Nothing below was exercised on a live API by this change, because it needs an AWS account. The first middleware that
+adopts the package closes each item in dev and writes the result here.
+
+| # | Not verified | How the adopter closes it |
+| --- | --- | --- |
+| 1 | A deployment of a stack that holds the plans, the stage and the key source | `cdk deploy` to dev, then read the usage plan and the stage back |
+| 2 | A keyless request to a metered method answers 403 | Call it without a key and record the status and body |
+| 3 | A request over the plan rate answers 429, and over the quota answers 429 | Send above the rate, then above a small test quota |
+| 4 | The authorizer returning the key (key source `AUTHORIZER`) is metered on that key | Return `usageIdentifierKey` from the authorizer and read the key id in the access log |
+| 5 | How long a disabled key keeps passing | Disable a key while sending requests and record the seconds until the first refusal; do not promise a time to a partner before this is measured |
+| 6 | The IAM simulation of `grant_manage_keys` against the real role | The owner runs the commands of `docs/usage-plans.md` (task 3.3) |
+| 7 | An authorizer cache holds a decision, and therefore the key, for its TTL | Change the key of a caller and record how long the old key is still used |
+
