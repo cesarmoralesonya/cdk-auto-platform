@@ -84,6 +84,11 @@ class RestApiPackage(Construct):
         if cfg.alarms is not None:
             add_alarms(self, self.api.deployment_stage, cfg.alarms)
 
+    @property
+    def authorization(self) -> Any:
+        """The authorization strategy this API was built with."""
+        return self._cfg.authorization
+
     def enrol_feature(self, feature: str, *, commands: Optional[lambda_.IFunction] = None, queries: Optional[lambda_.IFunction] = None) -> None:
         """Add the command and/or query proxy routes of a feature; nothing is added when any route is refused."""
         checks.check_feature(feature)
@@ -112,9 +117,16 @@ class RestApiPackage(Construct):
         group = self._covering_group(method, path) if declared_public else spec.group_for(method, path)
         if declared_public:
             self._refuse_protected(group, method, path)
-            return apigw.MethodOptions(authorization_type=apigw.AuthorizationType.NONE)
+            return self._with_key(apigw.MethodOptions(authorization_type=apigw.AuthorizationType.NONE), group, method)
         self._refuse_open(group, method, path)
-        return self._cfg.authorization.method_options(group)
+        return self._with_key(self._cfg.authorization.method_options(group), group, method)
+
+    @staticmethod
+    def _with_key(options: apigw.MethodOptions, group: Optional[RouteGroup], method: str) -> apigw.MethodOptions:
+        """A9: a method of a metered group requires the key, whichever strategy built its options."""
+        if group is None or not group.requires_key(method):
+            return options
+        return apigw.MethodOptions(**{**_method_kwargs(options), "api_key_required": True})
 
     def _covering_group(self, method: str, path: str) -> Optional[RouteGroup]:
         try:

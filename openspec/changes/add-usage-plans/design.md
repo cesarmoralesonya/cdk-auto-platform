@@ -66,3 +66,20 @@ adopts the package closes each item in dev and writes the result here.
 | 6 | The IAM simulation of `grant_manage_keys` against the real role | The owner runs the commands of `docs/usage-plans.md` (task 3.3) |
 | 7 | An authorizer cache holds a decision, and therefore the key, for its TTL | Change the key of a caller and record how long the old key is still used |
 
+
+### What the work taught (tasks 2.1 to 3.3)
+
+- **The rollback in Operations does not hold as written.** "Detach the plan, which removes the limit but not the access" is
+  not what a method with `apiKeyRequired` does: a key that belongs to no plan of the stage is refused, so detaching would
+  lock every caller out. This change documents the safe rollback instead (take the group out of the metered mechanisms in
+  the `AuthSpec`, deploy, then delete the plans) and lists the behaviour as not verified on a live API.
+- **The key is required by `RestApiPackage`, not by each strategy.** A public group declared as abuse protection never
+  asks its strategy for options, so the requirement lives in `RestApiPackage` and applies to every strategy. The usage plan
+  package adds a guard that checks the synthesised methods, so a method added by hand is caught too.
+- **Key creation cannot be scoped to one API and key update is account wide.** API Gateway key ARNs carry no API. The grant
+  limits attachment to this API's plans and documents the two residual limits.
+- **The authenticator is built from `unmetered_spec(spec)`.** The Cognito and request authorizer pugs refuse a metered
+  group by design, so the metered strategy wraps them and keeps the full spec.
+- **Synth diff (task 3.2).** An API with no metered group synthesises byte for byte as before. Metering the fixture adds
+  the plans, sets `ApiKeySourceType` on the API, sets `ApiKeyRequired` on the metered methods, and therefore gives the
+  deployment a new logical id (CDK derives it from the methods), which replaces the deployment and re-points the stage.

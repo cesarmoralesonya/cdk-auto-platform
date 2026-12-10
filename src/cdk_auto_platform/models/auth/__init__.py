@@ -8,6 +8,7 @@ from cdk_auto_platform.models.auth.mechanisms import (
     FailMode,
     KeySource,
 )
+from cdk_auto_platform.models.auth.plan_tier import PlanTier, QuotaPeriod
 from cdk_auto_platform.models.auth.route_group import RouteGroup, Throttle
 
 __all__ = [
@@ -18,6 +19,8 @@ __all__ = [
     "KeySource",
     "MAX_AUTHORIZER_CACHE_TTL_SECONDS",
     "PREFLIGHT_METHOD",
+    "PlanTier",
+    "QuotaPeriod",
     "RouteGroup",
     "Throttle",
     "all_valid_combinations",
