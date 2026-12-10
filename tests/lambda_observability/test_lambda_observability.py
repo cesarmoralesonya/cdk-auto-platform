@@ -137,3 +137,13 @@ def test_package_carries_no_product_string():
         text = path.read_text().lower()
         for word in banned:
             assert word not in text, f"{word} found in {path.name}"
+
+
+def test_an_override_on_a_function_that_exposes_its_timeout_raises(stack, two):
+    with pytest.raises(ValueError, match="exposes its own timeout"):
+        LambdaObservability(stack, "Obs", functions=two, timeouts={"beta": Duration.seconds(1)})
+
+
+def test_a_timeouts_key_naming_no_listed_function_raises(stack, two):
+    with pytest.raises(ValueError, match="typo"):
+        LambdaObservability(stack, "Obs", functions=two, timeouts={"typo": Duration.seconds(1)})
