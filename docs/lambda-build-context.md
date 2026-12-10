@@ -46,4 +46,5 @@ can be left out without breaking the build. If you want the saving, copy only wh
 
 - The exclusions are listed from the files present at synth, so they are derived again at every synth.
 - Directories that contain no needed path are excluded as a whole, so a large `node_modules` is never walked.
-- A wrong exclusion fails the image build loudly because the source is missing. It cannot ship a silently different image.
+- A wrong exclusion usually fails the image build loudly because the source is missing, but it can ship a silently different image when a `RUN` tolerates a missing path (`cp ... || true`, a glob that expands to nothing) or reads the context in a way this derivation does not see. `RUN --mount=type=bind` without `from=` is read and keeps the whole context; other readers (an `ENV` or `ARG` path, a build script that opens a file) are not. Review the Dockerfile of an image whose build tolerates missing files.
+- The derived exclusions are written for the Docker ignore mode of `Code.from_asset_image`. A name without a slash matches at every depth in the glob mode of `Code.from_asset`, so do not pass them to a `CODE` platform function.
