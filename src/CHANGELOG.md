@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Features
+
+- `CqrsFunctions` (`packages/cqrs_functions`): one command and one query function per declared feature, built with `LambdaPug`, with declared table access and a per function hook for everything product specific. See `docs/cqrs-functions.md`.
 ### Added
 
 - `StaticSite` (`cdk_auto_platform.packages.static_site`): a private bucket behind a CloudFront distribution with alias records. Requires a certificate, a hosted zone and domain names; SPA error responses are opt in. See `docs/static-site.md`.

@@ -48,4 +48,13 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+Each task writes what it taught that this design did not say.
+
+- Task 1.1 is not done. It needs xtellaris `core_services`, which is read only by decision of the owner and was not opened in this work. The package is shaped from iden-q alone (commit e4ea3e8 of `iden-q-tx-platform`, read only). Before a second product adopts it, compare that copy and record the differences here.
+- iden-q's generic part, as read: a site per (domain, feature), a command function and a query function per site named `<domain>-<feature>-commands|queries`, a base environment, table read or read write grant by kind, log retention, and about 35 product grants called inline. The code path, the memory, the timeout, the environment contributors and the exclusions are all product values, so they are parameters here with no defaults.
+- Task 1.2 is not ticked. Its check is that three real iden-q helpers synthesise to the same statements through the hook. iden-q's helpers import `ltzvf_cross_platform` and product modules that are not installable here, so they were not run. What exists is a test with neutral replicas of the three shapes (a secret read, a stream put, a parameter read, statement shapes read from iden-q) attached through the hook and directly, with equal synthesised statements. Run the real helpers on the iden-q side before adoption; the zero diff on iden-q stays the gate.
+- The functions are built directly under the caller's scope and not inside an intermediate construct. An intermediate construct would change every construct path and so every logical id of the role and policy, which `logical_ids` (function only) could not repair.
+- The spec said the default role holds only logs and table reads. LambdaPug turns tracing on by default, which adds the two X-Ray write actions. The requirement now names them; `tracing=DISABLED` removes them.
+- CDK's `grant_read_data` adds `GetRecords` and `GetShardIterator` on the table ARN. They have no effect on a table (they apply to stream ARNs), and keeping the CDK grant keeps adoption a zero diff. A narrower statement would be a diff on every adopter.
+- Log retention is not attached by the package: iden-q skips it on LOCAL for a product reason, so it stays in the hook.
+- Not fixed, documented: environment variable names reserved by Lambda and the 4 KB environment limit are checked by CloudFormation at deploy, not at synth.
