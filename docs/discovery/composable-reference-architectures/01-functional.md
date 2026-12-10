@@ -122,7 +122,7 @@ Heard from the owner, in his words; the right column is how the analysis reads i
 | Q1 | "todo lo reutilizable de iden-q y xtellaris" | Scope is every reusable infrastructure artifact of both products, not only authentication |
 | Q2 | "todo y es importante aplicar la distribución de stacks que hace iden-q a toda la librería" | Catalogue of constructs and a builder on top; the iden-q split of one stack per concern becomes the layout of the whole library |
 | Q3 | "solo usage plans con api keys" | Certificates (mTLS) are out of scope. C7 is dropped |
-| Q4 | "ambos reusando la arquitectura soa asíncrona y por eventos" | Middlewares are internal and external machine callers; they enter through the event driven architecture (assumed meaning, to confirm at Gate B) |
+| Q4 | "ambos reusando la arquitectura soa asíncrona y por eventos"; corrected at Gate B: "los middlewares pueden ser por eventos o síncrono tipo api" | Middlewares are internal and external machine callers; each one may enter through the event driven architecture or through a synchronous API. Both are valid |
 | Q5 | "Cognito, authorizer, usage plan" | Model and build these three. Public routes stay a per route declaration, not a mechanism (assumption) |
 | Q6 | "ambos y seguir el concepto plug and play, packages, builds, lo que marca la librería con los blueprints" | A document plus typed models; components follow the library's models, modules, packages, build and blueprint layers |
 | Q7 | "solo genérico" | Product specific helpers (Stripe, token MAC, mesh, web push) stay in iden-q |
@@ -165,3 +165,9 @@ library layout follows the iden-q stack split (Q2).
 | certificado | `client certificate` | Credential presented in mutual TLS |
 | middleware serverless | `serverless middleware` | A machine caller of a serverless API (Q4) |
 | modelizado del auth | `auth model` | The taxonomy of caller kinds and mechanisms |
+
+## Gate B record (2026-12-10)
+The owner approved Gate B. Two corrections and one decision came with the approval:
+- **Q4:** middlewares may be event driven or a synchronous API. The earlier reading, event driven only, is withdrawn.
+- **ECS:** the existing ECS stacks are out of this series; the layout convention applies to new serverless stacks only.
+- Assumed numbers N1 to N6 of `02-nonfunctional.md` stand as written.

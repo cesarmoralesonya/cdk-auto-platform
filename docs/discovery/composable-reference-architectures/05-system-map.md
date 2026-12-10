@@ -1,6 +1,6 @@
 # System map: composable infrastructure architectures
 
-Source: `01` to `04` and `06` of this folder. Date: 2026-12-10. Gate B pending.
+Source: `01` to `04` and `06` of this folder. Date: 2026-12-10. Gate B approved by the owner on 2026-12-10.
 
 ## Placement
 Level: module of the existing platform `cdk-auto-platform`, delivered as eleven new changes, plus adoption changes in
@@ -96,11 +96,16 @@ The interchangeability matrix of the owner (S3) is **complete after order 12**. 
 | External partner middleware | `custom-authorizer + usage-plan` (key source authorizer or header) | same | P6, P7 |
 | Public route | `public` | `auth-implementation` | P4 (the public list) |
 
+## Decided at Gate B (2026-12-10)
+| Item | Decision |
+| --- | --- |
+| Assumed numbers N1 to N6 | Approved as written |
+| Middlewares (Q4) | Event driven or a synchronous API, both valid; the mechanism is the same |
+| Existing ECS stacks | Out of this series. New serverless stacks follow the layout; ECS is re-laid out only in a future discovery requested by an ECS consumer |
+
 ## Not decided
 | Item | Recommended default |
 | --- | --- |
-| Re-laying out the existing ECS stacks to the iden-q split ("toda la librería", Q2) | Not in this series: a breaking change to every ECS consumer. Apply the convention to new stacks now, and open a separate discovery when an ECS consumer asks |
 | Whether `public` also needs a construct | No: a route list on the API |
-| The reading of Q4 ("reusando la arquitectura asíncrona y por eventos"): middlewares enter through the event driven architecture | As written in `04-auth-fit.md`; correct it if you meant that middlewares themselves are event consumers |
 | `email` and the secure bucket are not extracted (native CDK, ladder) | Not extracted; override if you want them as pugs |
 | The authorizer fail mode of iden-q (fail open on a table blip) as a library parameter | A parameter with no default (rule A6); iden-q passes its current value |

@@ -38,7 +38,7 @@ Every cell must synthesise, pass the auth guard and keep its logical ids stable 
 | Style x authentication | `cognito` | `custom-authorizer` | `custom-authorizer + usage-plan` |
 | --- | --- | --- | --- |
 | Synchronous | xtellaris today | **new** | **new** |
-| Event driven | **new** | iden-q today | **new** (the middleware shape, Q4) |
+| Event driven | **new** | iden-q today | **new** (the middleware shape, Q4, which also applies to the synchronous row) |
 
 Two cells exist today, four are new. A test builds all six from one fixture and fails if a cell stops synthesising.
 

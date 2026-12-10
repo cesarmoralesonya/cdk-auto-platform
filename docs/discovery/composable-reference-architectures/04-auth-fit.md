@@ -40,8 +40,9 @@ Three nouns. A **caller kind** says who calls. A **mechanism** says how the call
 | External partner middleware | a partner's server | `custom-authorizer + usage-plan`, key source `AUTHORIZER` (preferred: the partner never holds a key) or `HEADER` | same | Disable the key, measure the delay before promising a time to the partner (not measured) | closed |
 | Anyone, public routes | internet | `public`, listed route by route, with a throttle and the cost line | $3.50 per million requests plus the function, at the account limits | n/a | n/a |
 
-Middlewares (Q4) enter through the event driven architecture: the route accepts, authenticates, meters and emits an
-event, so a partner's burst is absorbed by a queue and not by synchronous compute.
+Middlewares (Q4) may enter through either architecture. Synchronous API: the route authenticates, meters and answers.
+Event driven: the route authenticates, meters, accepts and emits an event, so a partner's burst is absorbed by a queue
+and not by synchronous compute. The mechanism is the same in both, which is the point of the interchangeability matrix.
 
 ### Usage plan facts the construct depends on (verified 2026-12-10)
 
