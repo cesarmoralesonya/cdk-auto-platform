@@ -18,4 +18,4 @@
 ## 4. Release
 
 - [ ] 4.1 Minor release by the workflow
-- [ ] 4.2 Fill the Log; merge and archive
+- [x] 4.2 Fill the Log; merge and archive
