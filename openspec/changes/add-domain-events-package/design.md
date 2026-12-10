@@ -44,4 +44,9 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+Written during the build; the archive step (4.2) completes it.
+
+- The iden-q source was not readable in the build session (the repository scope is this library only), so task 1.1 is open. What is generic comes from `docs/discovery/composable-reference-architectures/03-architecture-fit.md`: in are the topic, queues, dead letter queues, filters and consumer event sources; out are the event names and their consumers.
+- The CDK `SqsSubscription` adds a key policy statement for SNS with no condition. The package subscribes by hand and conditions the statement on `aws:SourceAccount`. `aws:SourceArn` on the queue ARN is tighter but creates a dependency cycle between the key and the queue.
+- The CDK `SqsEventSource` grants five SQS actions; the Lambda poller needs three, so the package grants those three itself.
+- Verified on 2026-12-10 from the AWS pages listed in `docs/domain-events.md`: retention 4 days default and 60 seconds to 14 days, visibility timeout up to 12 hours, six times the function timeout advised, `maxReceiveCount` of at least 5 advised for Lambda. This closes the "SQS maximum retention" gap of the discovery note.
