@@ -53,6 +53,38 @@ per Region (a new account may start lower). The constants also record the Dynamo
 1,000 write units per second) and the integration timeout (29,000 ms; the page now lists it as adjustable for Regional
 and private APIs).
 
+## Every constant
+
+| Constant | Value and unit | State on its read date |
+| --- | --- | --- |
+| `apigw_rest_price_per_million_requests` | 3.5 USD per million requests, first 333 million | re-read |
+| `lambda_price_per_million_requests` | 0.2 USD per million requests | re-read |
+| `lambda_price_per_gb_second_x86` | 1.66667e-05 USD per GB second, x86 | re-read |
+| `dynamodb_on_demand_price_per_million_reads` | 0.125 USD per million read request units | re-read |
+| `dynamodb_on_demand_price_per_million_writes` | 0.625 USD per million write request units | re-read |
+| `sqs_standard_price_per_million_requests` | 0.4 USD per million requests | carried over, not re-read |
+| `cognito_essentials_price_per_mau` | 0.015 USD per monthly active user above the free allowance | re-read |
+| `cognito_plus_price_per_mau` | 0.02 USD per monthly active user | re-read |
+| `cognito_essentials_free_mau` | 10,000 monthly active users, Lite and Essentials | re-read |
+| `fargate_price_per_vcpu_hour_x86` | 0.04048 USD per vCPU hour, us-east-1 Linux x86 | carried over, not re-read |
+| `fargate_price_per_gb_hour_x86` | 0.004445 USD per GB hour, us-east-1 Linux x86 | carried over, not re-read |
+| `apigw_rest_throttle_rate_default` | 10,000 requests per second steady per Region, adjustable | re-read |
+| `apigw_rest_throttle_burst_default` | 5,000 requests per second burst per Region, not adjustable | re-read |
+| `apigw_rest_throttle_rate_new_region` | 2,500 requests per second steady in some newer Regions | re-read |
+| `apigw_rest_throttle_burst_new_region` | 1,250 requests per second burst in some newer Regions | re-read |
+| `apigw_payload_max` | 10 megabytes, not adjustable | re-read |
+| `apigw_integration_timeout_default` | 29,000 milliseconds; the page lists it as adjustable for Regional and private APIs | re-read |
+| `apigw_usage_plans_per_region` | 300 usage plans per Region | re-read |
+| `apigw_usage_plans_per_api_key` | 10 usage plans per API key | re-read |
+| `apigw_api_keys_per_region` | 10,000 API keys per account per Region, not adjustable | re-read |
+| `apigw_authorizer_cache_ttl_max` | 3,600 seconds, cannot be increased | carried over, not re-read |
+| `lambda_concurrency_default` | 1,000 concurrent executions per Region, adjustable | re-read |
+| `dynamodb_partition_read_units` | 3,000 read units per second per partition | carried over, not re-read |
+| `dynamodb_partition_write_units` | 1,000 write units per second per partition | carried over, not re-read |
+
+A test fails when a constant is missing from this table. The report names the carried constants at synth and marks the
+figures that depend on them, so a reader can tell a re-read figure from a carried one.
+
 ## Not verified
 
 Not carried by any constant, so check the live page: the SNS publish price, the Application Load Balancer price, the
