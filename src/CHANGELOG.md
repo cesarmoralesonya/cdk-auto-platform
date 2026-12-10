@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- `GitHubOidc` now requires `repositories` (a non empty list of `owner/repo`) and accepts an optional `environments` list. The role trust policy now conditions on `sub` as well as `aud`. Version 1 trusted every repository on github.com.
+  Migration: replace `GitHubOidc(scope)` with `GitHubOidc(scope, repositories=["owner/repo"])`, and add `environments=["prod"]` to limit the trust to GitHub environments. In `OneTimePipelinesIamStack`, pass `OidcParams(OidcProviders.GITHUB, {"repositories": ["owner/repo"]})`. Wildcards (`*`, `owner/*`) and malformed entries are refused at synth. Logical ids are unchanged, so CloudFormation updates the trust document of the existing role in place with no replacement. Pin the exact version when upgrading; rolling back to 1.x restores the broad trust.
+
 ## Unreleased (2025-03-07)
 
 ### Other
