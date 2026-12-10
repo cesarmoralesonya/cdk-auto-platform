@@ -38,13 +38,17 @@ def deterministic_name(
 
     prefix is a parameter so a consumer with deployed names passes its own and adopting this never renames a
     resource. Raises when a part is empty, a part has a character outside allowed, or the name is longer than
-    max_length, so the failure is at synth and not at deploy.
+    max_length, or the separator is not one allowed character, so the failure is at synth and not at deploy.
+    Parts that contain the separator can build one name from different inputs ('a-b','c' and 'a','b-c'): keep
+    the separator out of the parts when two inputs must never share a physical name.
     """
     tenant_parts = _as_tuple(tenant)
     if not tenant_parts:
         raise ValueError("The tenant parts are empty: pass at least one part, for example the company name.")
     pieces = ((prefix,) if prefix is not None else ()) + tenant_parts + (kind,) + tuple(parts)
     _checked(pieces, allowed, "name")
+    if not isinstance(separator, str) or len(separator) != 1 or not re.fullmatch(allowed, separator):
+        raise ValueError(f"The separator {separator!r} must be one character the service accepts (allowed: {allowed}).")
     name = separator.join(pieces)
     if len(name) > max_length:
         raise ValueError(
