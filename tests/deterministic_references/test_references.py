@@ -1,3 +1,4 @@
+import fnmatch
 import json
 import pathlib
 
@@ -6,7 +7,10 @@ from aws_cdk import App, Environment, Stack
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk.assertions import Template
 
-from cdk_auto_platform.packages.deterministic_references.grants import grant_invoke_account_scoped
+from cdk_auto_platform.packages.deterministic_references.grants import (
+    grant_authorizer_invoke_account_scoped,
+    grant_invoke_account_scoped,
+)
 from cdk_auto_platform.packages.deterministic_references.names import deterministic_name, ssm_parameter_name
 from cdk_auto_platform.packages.deterministic_references.ssm_handoff import SsmArnPublisher, SsmArnReader
 
@@ -139,6 +143,103 @@ def test_invoke_grant_twice_with_same_id_is_distinct_by_id():
     grant_invoke_account_scoped(fn)
     grant_invoke_account_scoped(fn, permission_id="Other")
     assert len(Template.from_stack(stack).find_resources("AWS::Lambda::Permission")) == 2
+
+
+# Requirement: the authorizer invoke grant matches the authorizer source ARN
+# Documented AWS formats: authorizer arn:aws:execute-api:region:account:api-id/authorizers/authorizer-id,
+# integration arn:aws:execute-api:region:account:api-id/stage/method/path. Real acceptance by API Gateway is not
+# verified here (no AWS account); these tests assert the template against the documented formats.
+AUTHORIZER_ARN = "arn:aws:execute-api:eu-west-1:111111111111:a1b2c3d4e5/authorizers/xyz789"
+INTEGRATION_ARN = "arn:aws:execute-api:eu-west-1:111111111111:a1b2c3d4e5/prod/GET/orders"
+
+
+def _permission_props(stack):
+    perms = Template.from_stack(stack).find_resources("AWS::Lambda::Permission")
+    return [(k, _resolved(v["Properties"])) for k, v in perms.items()]
+
+
+def _flatten(source):
+    """Render the partition token as the commercial partition; a plain string passes through."""
+    parts = source["Fn::Join"][1]
+    return "".join(x if isinstance(x, str) else "aws" for x in parts)
+
+
+def _resolved(props):
+    return {**props, "SourceArn": _flatten(props["SourceArn"])}
+
+
+def _authorizer_pattern():
+    stack = Stack(App(), "S", env=ENV)
+    grant_authorizer_invoke_account_scoped(_function(stack))
+    (_, props), = _permission_props(stack)
+    return props
+
+
+def test_authorizer_grant_matches_documented_authorizer_arn():
+    props = _authorizer_pattern()
+    assert isinstance(props["SourceArn"], str)
+    assert fnmatch.fnmatchcase(AUTHORIZER_ARN, props["SourceArn"])
+
+
+def test_authorizer_grant_does_not_match_an_integration_arn():
+    assert not fnmatch.fnmatchcase(INTEGRATION_ARN, _authorizer_pattern()["SourceArn"])
+
+
+def test_integration_grant_does_not_match_authorizer_arn_which_is_why_the_sibling_exists():
+    stack = Stack(App(), "S", env=ENV)
+    grant_invoke_account_scoped(_function(stack))
+    (_, props), = _permission_props(stack)
+    assert fnmatch.fnmatchcase(INTEGRATION_ARN, props["SourceArn"])
+    assert not fnmatch.fnmatchcase(AUTHORIZER_ARN, props["SourceArn"])
+
+
+def test_authorizer_grant_is_scoped_to_account_and_region():
+    props = _authorizer_pattern()
+    assert props["SourceArn"] == "arn:aws:execute-api:eu-west-1:111111111111:*/authorizers/*"
+    assert props["SourceAccount"] == "111111111111"
+    assert props["Principal"] == "apigateway.amazonaws.com"
+    assert props["Action"] == "lambda:InvokeFunction"
+
+
+def test_authorizer_grant_other_account_or_region_does_not_match():
+    pattern = _authorizer_pattern()["SourceArn"]
+    assert not fnmatch.fnmatchcase(AUTHORIZER_ARN.replace("111111111111", "222222222222"), pattern)
+    assert not fnmatch.fnmatchcase(AUTHORIZER_ARN.replace("eu-west-1", "us-east-1"), pattern)
+
+
+# Requirement: the integration grant is unchanged
+def test_integration_grant_output_is_unchanged():
+    stack = Stack(App(), "S", env=ENV)
+    grant_invoke_account_scoped(_function(stack))
+    (key, props), = _permission_props(stack)
+    assert key.startswith("FnApiGatewayInvoke")
+    assert props["SourceArn"] == "arn:aws:execute-api:eu-west-1:111111111111:*/*/*/*"
+    assert props["SourceAccount"] == "111111111111"
+
+
+# Requirement: both grants coexist on one function
+def test_both_grants_coexist_on_one_function():
+    stack = Stack(App(), "S", env=ENV)
+    fn = _function(stack)
+    grant_invoke_account_scoped(fn)
+    grant_authorizer_invoke_account_scoped(fn)
+    keys = [k for k, _ in _permission_props(stack)]
+    assert len(keys) == 2
+    assert len({k for k in keys}) == 2
+
+
+# Requirement: the authorizer grant fails closed
+def test_authorizer_grant_requires_a_concrete_environment():
+    stack = Stack(App(), "S")
+    with pytest.raises(ValueError, match="account and region"):
+        grant_authorizer_invoke_account_scoped(_function(stack))
+
+
+def test_authorizer_grant_custom_permission_id():
+    stack = Stack(App(), "S", env=ENV)
+    grant_authorizer_invoke_account_scoped(_function(stack), permission_id="AuthInvoke")
+    (key, _), = _permission_props(stack)
+    assert key.startswith("FnAuthInvoke")
 
 
 # Guard: the package carries no product string

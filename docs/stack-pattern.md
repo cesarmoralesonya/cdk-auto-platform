@@ -28,7 +28,10 @@ blueprint carries intent only; tables are built by `cdk_auto_platform.packages.d
 stack without an export. It knows no product: names, accounts and prefixes are parameters.
 
 ```python
-from cdk_auto_platform.packages.deterministic_references.grants import grant_invoke_account_scoped
+from cdk_auto_platform.packages.deterministic_references.grants import (
+    grant_authorizer_invoke_account_scoped,
+    grant_invoke_account_scoped,
+)
 from cdk_auto_platform.packages.deterministic_references.names import deterministic_name, ssm_parameter_name
 from cdk_auto_platform.packages.deterministic_references.ssm_handoff import SsmArnPublisher, SsmArnReader
 
@@ -40,6 +43,7 @@ arn = SsmArnReader(api_stack, "OrdersArn", parameter_name=path).value
 api_stack.add_dependency(compute_stack)
 
 grant_invoke_account_scoped(fn)  # API Gateway may invoke from this account and region, no API id needed
+grant_authorizer_invoke_account_scoped(auth_fn)  # same, for a REQUEST authorizer function
 ```
 
 - `deterministic_name` raises when a part is empty, has a character the service refuses, or the separator is not one allowed character,
@@ -52,4 +56,13 @@ grant_invoke_account_scoped(fn)  # API Gateway may invoke from this account and 
   is limited to `apigateway.amazonaws.com`, but within this account and region it admits EVERY API Gateway API, any
   stage, method and path, including an API with no authorizer added later. Use it only where every API of the account
   is trusted to reach that function; the alternative is a per API grant, which needs the API id and so a dependency.
+- `grant_authorizer_invoke_account_scoped` is the same grant for a REQUEST authorizer function. API Gateway invokes
+  an authorizer with the source ARN `arn:aws:execute-api:<region>:<account>:<api id>/authorizers/<authorizer id>`
+  (two slashes), which the `*/*/*/*` of `grant_invoke_account_scoped` does NOT match: applying that grant to an
+  authorizer makes every protected route answer 500. The authorizer grant uses `<region>:<account>:*/authorizers/*`
+  and sets `SourceAccount`. Its default permission id is `ApiGatewayAuthorizerInvoke`, so a function can hold both
+  grants. It admits every authorizer of the account and region, with the same trust caveat as above. The template
+  is tested against the documented ARN format only; acceptance by a real API Gateway needs a deploy and is not
+  verified by the tests. A product that keeps a local authorizer grant under another logical id can migrate by
+  passing that id as `permission_id` to keep the resource name.
 - A writer with `ssm:PutParameter` on the path can redirect an invoke target: scope that permission to the path.
