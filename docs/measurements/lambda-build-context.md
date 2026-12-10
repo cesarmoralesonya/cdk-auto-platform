@@ -47,9 +47,15 @@ counts any needed path that equals an exclusion or sits under one.
 
 ## What was not measured
 
-- **Image count.** The change mentions 27 Lambda images. The repository holds 53
-  Dockerfiles, all with a Lambda or AWS base image. The difference (variants,
-  or Dockerfiles not wired to a Lambda) was not investigated.
+- **Image count.** The change cites 27 images "in the product that found it".
+  That figure is not a count of this repository, so 53 against 27 is not a
+  discrepancy to resolve. The 53 Dockerfiles split by path pattern into 17
+  query handlers, 15 command handlers, 2 sweep handlers, 16 event consumers,
+  2 platform handlers and 1 CI runner image. The CI runner image has a non Lambda
+  base, so the repository holds 52 Lambda images. Each sits in its own directory
+  and none is a variant of another (no two share content). Where the 27 came
+  from, and whether it was an earlier size of this repository, could not be
+  checked: the clone is shallow, so there is no history to compare.
 - **Hash and deploy effect.** No asset hash was computed with and without the
   exclusions, and no deploy time was measured.
 - **Build success.** No image was built, so "every named source stays included" is
