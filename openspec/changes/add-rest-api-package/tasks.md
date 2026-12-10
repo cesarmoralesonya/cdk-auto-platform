@@ -1,7 +1,7 @@
 ## 1. Tests first
 
 - [ ] 1.1 Read both products' gateway code and the permission collapse; record in the Log what is generic; verify the Log names each item as in or out
-- [ ] 1.2 Failing tests for the six requirements; verify they fail for the right reason (depends: 1.1)
+- [x] 1.2 Failing tests for the six requirements; verify they fail for the right reason (depends: 1.1)
 
 ## 2. Implementation
 
