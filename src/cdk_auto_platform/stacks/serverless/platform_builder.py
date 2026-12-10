@@ -37,7 +37,8 @@ def _architecture(tenant: TenantBase) -> ServerlessArchitecture:
         )
     if not isinstance(architecture, ServerlessArchitecture):
         raise ValueError("architecture must be a ServerlessArchitecture")
-    return architecture
+    # A frozen declaration can still be changed with object.__setattr__: validate it again and use the normalised copy.
+    return ServerlessArchitecture(style=architecture.style, auth=architecture.auth)
 
 
 def _check_inputs(api: Any, auth: Any) -> None:
@@ -71,13 +72,14 @@ class ServerlessPlatformBuilder:
         architecture = _architecture(tenant)
         _check_inputs(api, auth)
         plan = plan_auth(architecture.auth, auth)
-        stacks = ServerlessStacks.build(app, tenant, concerns_for(architecture.style), stack_ids=stack_ids, stack_types=stack_types)
+        existing = {child.node.id for child in app.node.children}
         try:
+            stacks = ServerlessStacks.build(app, tenant, concerns_for(architecture.style), stack_ids=stack_ids, stack_types=stack_types)
             platform = ServerlessPlatformBuilder._wire(architecture, stacks, plan, api)
             report_serverless_limits(stacks[ServerlessConcern.API], limits_assumptions)
         except Exception:
-            for stack in stacks.values():
-                app.node.try_remove_child(stack.node.id)
+            for child in [c for c in app.node.children if c.node.id not in existing]:
+                app.node.try_remove_child(child.node.id)
             raise
         return platform
 

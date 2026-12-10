@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Optional
 
 from aws_cdk import Stack
@@ -10,6 +10,11 @@ from cdk_auto_platform.packages.usage_plans import MeteredAuthorization, unmeter
 from cdk_auto_platform.stacks.serverless.platform_settings import AuthWiring
 
 COGNITO, CUSTOM = "cognito", "custom-authorizer"
+
+
+def _revalidated(spec: AuthSpec) -> AuthSpec:
+    """Build every group and the spec again: a frozen declaration can still be changed with object.__setattr__."""
+    return AuthSpec(groups=tuple(replace(g) for g in spec.groups))
 
 
 def _protected(spec: AuthSpec) -> list:
@@ -111,6 +116,7 @@ def plan_auth(spec: Any, wiring: Any) -> AuthPlan:
     """Check the declaration and its wiring and return the plan; raises before any resource is built."""
     if not isinstance(spec, AuthSpec):
         raise ValueError(f"the architecture auth must be an AuthSpec, got {spec!r}")
+    spec = _revalidated(spec)
     if not isinstance(wiring, AuthWiring):
         raise ValueError("auth must be an AuthWiring")
     kind = _check_kinds(spec)

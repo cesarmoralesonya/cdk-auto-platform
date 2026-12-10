@@ -126,3 +126,14 @@ def test_the_auth_aspect_is_live_on_every_cell_an_open_method_added_later_fails_
     cell.platform.api.api.root.add_resource("leak").add_method("GET")
     with pytest.raises(Exception, match="no authorization and is not in the public list"):
         cell.template(ServerlessConcern.API)
+
+
+@pytest.mark.parametrize("style", STYLES)
+@pytest.mark.parametrize("auth", MATRIX_AUTH)
+def test_the_builder_adds_no_grant_of_its_own_to_the_api_stack(style, auth):
+    template = build_cell(style, auth).template(ServerlessConcern.API)
+    assert template.find_resources("AWS::IAM::Policy") == {}
+    # the only role is the one of the authorizer function the consumer's factory built; Cognito has none
+    assert len(template.find_resources("AWS::IAM::Role")) == (0 if auth == "cognito" else 1)
+    permissions = template.find_resources("AWS::Lambda::Permission")
+    assert len(permissions) == (0 if auth == "cognito" else 1)

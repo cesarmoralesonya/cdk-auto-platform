@@ -170,3 +170,62 @@ def test_the_api_options_stay_required_so_an_api_is_never_built_with_a_guessed_s
     with pytest.raises(ValueError, match="stage_name"):
         build(app, "synchronous", spec_for("cognito"), api=ApiOptions())
     assert _nothing_was_built(app)
+
+
+def test_a_style_set_after_construction_is_revalidated_not_trusted():
+    from tests.composition.support import tenant as make_tenant
+
+    swapped = make_tenant("event_driven")
+    object.__setattr__(swapped.serverless_blueprint.architecture, "style", "event_driven")  # a string, not the enum
+    platform = ServerlessPlatformBuilder.build(App(), swapped, api=api_options(spec_for("cognito")), auth=wiring(spec_for("cognito")))
+    from cdk_auto_platform.models.stacks.serverless_concern import ServerlessConcern
+
+    assert ServerlessConcern.MESSAGING in platform.stacks  # a raw string must not silently drop the messaging stack
+    object.__setattr__(swapped.serverless_blueprint.architecture, "style", "bogus")
+    with pytest.raises(ValueError, match="style"):
+        ServerlessPlatformBuilder.build(App(), swapped, api=api_options(spec_for("cognito")), auth=wiring(spec_for("cognito")))
+
+
+def test_a_route_group_mutated_after_construction_is_revalidated_and_never_deploys_open():
+    swapped = tenant("synchronous", spec_for("cognito"))
+    group = swapped.serverless_blueprint.architecture.auth.groups[0]
+    object.__setattr__(group, "mechanisms", ())
+    app = App()
+    with pytest.raises(ValueError, match="A1"):
+        ServerlessPlatformBuilder.build(app, swapped, api=api_options(spec_for("cognito")), auth=wiring(spec_for("cognito")))
+    assert _nothing_was_built(app)
+
+
+def test_a_stack_id_that_is_already_taken_leaves_the_app_as_it_was():
+    from aws_cdk import Stack
+
+    app = App()
+    Stack(app, "acme-shop-dev-api")
+    with pytest.raises(Exception, match="already a Construct"):
+        build(app, "synchronous", spec_for("cognito"))
+    assert [c.node.id for c in app.node.children] == ["acme-shop-dev-api"]
+
+
+def test_stack_types_for_a_concern_the_style_does_not_build_raise_before_any_stack():
+    from cdk_auto_platform.stacks.serverless.messaging_stack.component import MessagingStack
+
+    app = App()
+    with pytest.raises(ValueError, match="not requested"):
+        build(app, "synchronous", spec_for("cognito"), stack_types={"messaging": MessagingStack})
+    assert _nothing_was_built(app)
+
+
+def test_an_authorizer_function_built_in_another_stack_is_refused_not_exported():
+    app = App()
+    spec = spec_for("custom-authorizer")
+
+    def in_compute(api_stack):
+        compute = next(c for c in app.node.children if c.node.id.endswith("compute"))
+        return authorizer_function(compute)
+
+    platform = build(app, "synchronous", spec, auth=replace(wiring(spec), authorizer_function=in_compute))
+    from tests.composition.support import enrol_orders
+
+    enrol_orders(platform)
+    with pytest.raises(Exception, match="DependencyCycle|export"):
+        app.synth()
