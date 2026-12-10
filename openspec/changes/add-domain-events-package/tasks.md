@@ -1,7 +1,7 @@
 ## 1. Tests first
 
 - [ ] 1.1 Read iden-q `domain_events` and record what is generic; verify the Log names each item as in or out
-- [ ] 1.2 Failing tests for the five requirements (depends: 1.1); verify they fail for the right reason
+- [x] 1.2 Failing tests for the five requirements (depends: 1.1); verify they fail for the right reason
 
 ## 2. Implementation
 
