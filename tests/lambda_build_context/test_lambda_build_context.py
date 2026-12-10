@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from aws_cdk import FileSystem
+from aws_cdk import FileSystem, IgnoreMode
 
 from cdk_auto_platform.modules.custom_lambda.build_context import (
     lambda_context_exclusions,
@@ -20,6 +20,9 @@ def make_repo(tmp_path: Path, dockerfile: str) -> Path:
         "other/thing.py": "x = 1\n",
         "README.md": "readme\n",
         "node_modules/pkg/index.js": "js\n",
+        "docs/top.md": "top\n",
+        "shared/docs/guide.md": "guide\n",
+        "shared/README.md": "shared readme\n",
     }
     for rel, content in files.items():
         path = tmp_path / rel
@@ -29,7 +32,8 @@ def make_repo(tmp_path: Path, dockerfile: str) -> Path:
 
 
 def asset_hash(root: Path, exclusions) -> str:
-    return FileSystem.fingerprint(str(root), exclude=list(exclusions))
+    # DOCKER mode is what Code.from_asset_image uses, the only consumer of these exclusions.
+    return FileSystem.fingerprint(str(root), exclude=list(exclusions), ignore_mode=IgnoreMode.DOCKER)
 
 
 BASIC = "FROM python:3.12\nCOPY fn_a/handler.py /app/\nCOPY shared /app/shared\n"
@@ -201,3 +205,14 @@ def test_package_carries_no_product_string():
     ]
     assert offenders == []
     assert list(PACKAGE_DIR.rglob("build_context.py")), "module not found"
+
+
+def test_a_name_repeated_at_two_depths_keeps_the_nested_needed_copy(tmp_path):
+    root = make_repo(tmp_path, BASIC)
+    exclusions = lambda_context_exclusions("fn_a/Dockerfile", root)
+    before = asset_hash(root, exclusions)
+    (root / "shared/docs/guide.md").write_text("changed\n")
+    assert asset_hash(root, exclusions) != before
+    (root / "shared/docs/guide.md").write_text("guide\n")
+    (root / "docs/top.md").write_text("changed\n")
+    assert asset_hash(root, exclusions) == before  # the unneeded top level docs stays excluded
