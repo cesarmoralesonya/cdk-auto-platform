@@ -44,4 +44,8 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- `AWS::ApiGateway::Authorizer` has no Description property (aws-cdk-lib 2.278.0). The fail mode record is the resource `Metadata` key `FailMode`, also exposed as `pug.description`. The spec wording "authorizer description" is met by that record.
+- CDK names the authorizer from the stack path and a hash. An adopter that wants a zero diff needs the old name, so the pug has an optional `name` beside `logical_id`.
+- The CDK `RequestAuthorizer` already scopes its invoke permission to `.../authorizers/<id>`, so one permission exists whatever the method count. The test asserts count and shape, so a per method permission would fail it.
+- The pug takes the `AuthSpec` and requires its custom-authorizer groups to carry the same decision as the pug parameters. Without that, the spec and the template could disagree on TTL or fail mode. Cognito and metered groups are refused here; they belong to their own changes.
+- The IAM checks and a real deploy were not run (no AWS account in this session).
