@@ -179,9 +179,11 @@ def test_a_public_method_has_no_authorizer_and_the_protected_one_next_to_it_keep
 
 def test_a_feature_not_in_the_public_list_stays_protected_even_when_another_is_public(stack, fn):
     api = build_api(stack, CognitoAuthorizerPug(stack, params()), public_queries=["catalog"])
+    api.enrol_feature("catalog", queries=fn)
     api.enrol_feature("orders", queries=fn)
-    (method,) = resources(stack, "AWS::ApiGateway::Method").values()
-    assert method["Properties"]["AuthorizationType"] == "COGNITO_USER_POOLS"
+    found = resources(stack, "AWS::ApiGateway::Method")
+    orders = [m for m in found.values() if m["Properties"]["AuthorizationType"] == "COGNITO_USER_POOLS"]
+    assert len(found) == 2 and len(orders) == 1
 
 
 def test_method_options_for_a_public_group_carry_no_authorizer(stack):
