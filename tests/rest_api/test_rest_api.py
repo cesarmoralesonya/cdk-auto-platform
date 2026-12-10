@@ -1,7 +1,8 @@
 import pathlib
+import re
 
 import pytest
-from aws_cdk import App, Environment, Stack
+from aws_cdk import App, Environment, Names, Stack
 from aws_cdk import aws_apigateway as apigw
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_sns as sns
@@ -322,6 +323,108 @@ def test_a_function_enrolled_after_another_keeps_one_permission_each_across_call
     api.enrol_feature("orders", commands=fn)
     api.enrol_feature("billing", queries=fn)
     assert len(_permissions(stack)) == 1
+
+
+def _flat(arn, api_id) -> str:
+    """An ARN template rendered as text, the API as <api> and the other references as <ref>."""
+    if isinstance(arn, str):
+        return arn
+    if "Ref" in arn:
+        return "<api>" if arn["Ref"] == api_id else "<ref>"
+    return "".join(_flat(part, api_id) for part in arn["Fn::Join"][1])
+
+
+def _glob(pattern: str, text: str) -> bool:
+    return re.fullmatch(".*".join(map(re.escape, pattern.split("*"))), text) is not None
+
+
+def _source_arns(stack):
+    template = Template.from_stack(stack)
+    (api_id,) = template.find_resources("AWS::ApiGateway::RestApi")
+    return {k: _flat(v["Properties"]["SourceArn"], api_id) for k, v in template.find_resources("AWS::Lambda::Permission").items()}
+
+
+def test_every_default_route_arn_is_covered_by_the_collapsed_arn_and_the_authorizer_arn_is_not(throttle, spec):
+    def arns(mode):
+        app = App()
+        stack = Stack(app, "TestStack", env=Environment(account="111111111111", region="eu-west-1"))
+        authorizer = apigw.RequestAuthorizer(
+            stack, "Auth", handler=lambda_.Function(stack, "AuthFn", runtime=lambda_.Runtime.PYTHON_3_12, handler="i.h", code=lambda_.Code.from_inline("x")),
+            identity_sources=[apigw.IdentitySource.header("x")],
+        )
+        _two_features(stack, StubAuthorization(spec, authorizer=authorizer), throttle, invoke_permissions=mode)
+        return list(_source_arns(stack).values())
+
+    (collapsed,) = {a for a in arns("per_function") if a.endswith("/*/*/*")}
+    per_route = [a for a in arns("per_route") if "/authorizers/" not in a]
+    assert collapsed == "arn:<ref>:execute-api:eu-west-1:111111111111:<api>/*/*/*"
+    assert len(per_route) == 8 and any("/test-invoke-stage/" in a for a in per_route)
+    assert all(_glob(collapsed, a) for a in per_route)
+    authorizer_arn = [a for a in arns("per_route") if "/authorizers/" in a]
+    assert authorizer_arn and not any(_glob(collapsed, a) for a in authorizer_arn)
+
+
+def _with_authorizer(stack, spec, throttle, mode, *, enrolled):
+    handler = lambda_.Function(stack, "AuthFn", runtime=lambda_.Runtime.PYTHON_3_12, handler="i.h", code=lambda_.Code.from_inline("x"))
+    authorizer = apigw.RequestAuthorizer(stack, "Auth", handler=handler, identity_sources=[apigw.IdentitySource.header("x")])
+    other = lambda_.Function(stack, "Other", runtime=lambda_.Runtime.PYTHON_3_12, handler="i.h", code=lambda_.Code.from_inline("x"))
+    api = build(stack, StubAuthorization(spec, authorizer=authorizer), throttle, invoke_permissions=mode)
+    api.enrol_feature("orders", commands=handler if enrolled else other)
+    return _source_arns(stack)
+
+
+@pytest.mark.parametrize("enrolled", [False, True])
+def test_the_authorizer_statement_survives_per_function_and_stays_separate_from_the_collapsed_one(stack, spec, throttle, enrolled):
+    found = _with_authorizer(stack, spec, throttle, "per_function", enrolled=enrolled)
+    authorizer = [k for k, a in found.items() if "/authorizers/" in a]
+    collapsed = [k for k, a in found.items() if a.endswith("<api>/*/*/*")]
+    assert len(authorizer) == 1 and authorizer[0].startswith("AuthFn")
+    assert len(collapsed) == 1 and collapsed[0].startswith("RestInvokeFrom")
+    assert len(found) == 2
+
+
+def _function_in(stack, id):
+    return lambda_.Function(stack, id, runtime=lambda_.Runtime.PYTHON_3_12, handler="i.h", code=lambda_.Code.from_inline("x"))
+
+
+def test_a_function_from_another_stack_gets_one_permission_in_the_api_stack_and_synthesizes(strategy, throttle):
+    app = App()
+    env = Environment(account="111111111111", region="eu-west-1")
+    api_stack, other_stack = Stack(app, "ApiStack", env=env), Stack(app, "OtherStack", env=env)
+    fn = _function_in(other_stack, "Remote")
+    api = build(api_stack, strategy, throttle, invoke_permissions="per_function")
+    api.enrol_feature("orders", commands=fn, queries=fn)
+    app.synth()
+    found = Template.from_stack(api_stack).find_resources("AWS::Lambda::Permission")
+    assert len(found) == 1
+    assert "Fn::ImportValue" in next(iter(found.values()))["Properties"]["FunctionName"]
+    Template.from_stack(other_stack).resource_count_is("AWS::Lambda::Permission", 0)
+
+
+def test_an_alias_gets_one_permission_naming_the_alias_not_the_function(stack, strategy, throttle):
+    alias = lambda_.Alias(stack, "Live", alias_name="live", version=_function_in(stack, "Versioned").current_version)
+    build(stack, strategy, throttle, invoke_permissions="per_function").enrol_feature("orders", commands=alias, queries=alias)
+    (permission,) = _permissions(stack).values()
+    assert permission["Properties"]["FunctionName"] == {"Ref": next(iter(Template.from_stack(stack).find_resources("AWS::Lambda::Alias")))}
+
+
+@pytest.mark.parametrize("mode, count", [("per_route", 4), ("per_function", 1)])
+def test_a_same_account_imported_function_is_granted_in_both_modes(stack, strategy, throttle, mode, count):
+    arn = "arn:aws:lambda:eu-west-1:111111111111:function:elsewhere"
+    imported = lambda_.Function.from_function_arn(stack, "Imported", arn)
+    build(stack, strategy, throttle, invoke_permissions=mode).enrol_feature("orders", commands=imported, queries=imported)
+    found = _permissions(stack).values()
+    assert len(found) == count
+    assert {r["Properties"]["FunctionName"] for r in found} == {arn}
+
+
+def test_a_collapsed_permission_id_is_invoke_from_plus_the_function_node_unique_id(stack, strategy, throttle, fn):
+    api = build(stack, strategy, throttle, invoke_permissions="per_function")
+    api.enrol_feature("orders", commands=fn)
+    child = api.node.try_find_child(f"InvokeFrom{Names.node_unique_id(fn.node)}")
+    assert isinstance(child, lambda_.CfnPermission)
+    assert list(_permissions(stack)) == [stack.get_logical_id(child)]
+    assert list(_permissions(stack))[0].startswith("RestInvokeFromTestStackHandler")
 
 
 # Requirement: The mode is validated

@@ -18,7 +18,7 @@ INVOKE_PERMISSIONS = ("per_route", "per_function")
 
 
 def check_invoke_permissions(value: Any) -> str:
-    if not (isinstance(value, str) and value in INVOKE_PERMISSIONS):
+    if value not in INVOKE_PERMISSIONS:
         raise ValueError(f"invoke_permissions must be one of {' or '.join(map(repr, INVOKE_PERMISSIONS))}, not {value!r}.")
     return value
 
