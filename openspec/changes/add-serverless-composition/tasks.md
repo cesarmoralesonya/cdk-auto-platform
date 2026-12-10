@@ -1,6 +1,6 @@
 ## 1. Tests first
 
-- [ ] 1.1 Failing tests for the five requirements including the six cell matrix; verify they fail for the right reason
+- [x] 1.1 Failing tests for the five requirements including the six cell matrix; verify they fail for the right reason
 
 ## 2. Implementation
 
