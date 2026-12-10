@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- `CqrsFunctions` (`packages/cqrs_functions`): one command and one query function per declared feature, built with `LambdaPug`, with declared table access and a per function hook for everything product specific. See `docs/cqrs-functions.md`.
+
 ### Breaking changes
 
 - `GitHubOidc` now requires `repositories` (a non empty list of `owner/repo`) and accepts an optional `environments` list. The role trust policy now conditions on `sub` as well as `aud`. Version 1 trusted every repository on github.com.

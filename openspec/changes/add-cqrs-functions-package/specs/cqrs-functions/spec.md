@@ -19,11 +19,18 @@ The package SHALL call the product hook exactly once for each function it create
 - **THEN** the hook is called six times with six distinct sites
 
 ### Requirement: The default role is minimal
-A function role built with no hook SHALL hold only the permissions to write its logs and read the tables it declares.
+A function role built with no hook SHALL hold only the permissions to write its logs, to write trace segments while tracing is on, and to read the tables it declares.
 
 #### Scenario: No hook
 - **WHEN** a function is built with no hook and one declared table
-- **THEN** its policy lists only log writes and read actions on that table
+- **THEN** its policy lists only log writes, trace writes while tracing is on, and read actions on that table, and no write action on any table
+
+### Requirement: Only a command may write
+A table declaration with write access SHALL be accepted for a command and SHALL raise for a query.
+
+#### Scenario: Query declares write
+- **WHEN** a query declares write access to a table
+- **THEN** construction raises and names the feature
 
 ### Requirement: A duplicate feature raises
 Two features with the same domain and name SHALL raise at synth.
