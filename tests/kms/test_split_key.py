@@ -251,6 +251,38 @@ def test_an_unusable_logical_id_raises_naming_the_argument(argument, bad):
     assert "letters and digits" in str(err.value)
 
 
+@pytest.mark.parametrize("argument", ["logical_id", "alias_logical_id"])
+def test_a_logical_id_of_255_characters_is_accepted_and_256_is_refused(argument):
+    SplitKey(new_stack(), "K", spec="HMAC_256", alias="alias/a/b", **{argument: "A" * 255})
+    with pytest.raises(ValueError, match="at most 255"):
+        SplitKey(new_stack(), "K", spec="HMAC_256", alias="alias/a/b", **{argument: "A" * 256})
+
+
+@pytest.mark.parametrize("bad", [123, b"Id", ["Id"]])
+def test_a_non_string_logical_id_raises_value_error_not_type_error(bad):
+    with pytest.raises(ValueError, match="logical_id"):
+        SplitKey(new_stack(), "K", spec="HMAC_256", logical_id=bad)
+
+
+def test_a_leading_digit_logical_id_is_accepted():
+    # CloudFormation only requires alphanumeric logical ids, so a leading digit is valid
+    stack = new_stack()
+    SplitKey(stack, "K", spec="HMAC_256", logical_id="1abc")
+    assert "1abc" in resources(stack)
+
+
+def test_a_trailing_newline_logical_id_is_refused():
+    with pytest.raises(ValueError, match="logical_id"):
+        SplitKey(new_stack(), "K", spec="HMAC_256", logical_id="Id\n")
+
+
+def test_alias_logical_id_equal_to_logical_id_is_refused_loudly_by_cdk_at_synth():
+    stack = new_stack()
+    SplitKey(stack, "K", spec="HMAC_256", alias="alias/a/b", logical_id="Same", alias_logical_id="Same")
+    with pytest.raises(Exception, match="Same"):
+        Template.from_stack(stack)
+
+
 def test_alias_logical_id_without_an_alias_raises():
     with pytest.raises(ValueError) as err:
         SplitKey(new_stack(), "K", spec="HMAC_256", alias_logical_id="AliasId")

@@ -14,7 +14,7 @@
 
 - [x] 3.1 `openspec validate split-key-deployed-key-options --strict` passes
 - [ ] 3.2 The whole suite passes against `aws-cdk-lib` 2.235.1 and the current one
-  - Current `aws-cdk-lib` 2.278.0: 840 passed. 2.235.1: the same 3 tests fail with and without this change (Edwards25519 spec, two unrelated tests); the 15 new tests pass.
+  - Current `aws-cdk-lib` 2.278.0: 841 passed. 2.235.1: the same 3 tests fail with and without this change (Edwards25519 spec, two unrelated tests); the 15 new tests pass.
 
 ## 4. Release
 
