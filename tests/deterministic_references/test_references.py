@@ -148,3 +148,14 @@ def test_package_carries_no_product_string():
         text = path.read_text().lower()
         for word in banned:
             assert word not in text, f"{path.name} contains the product string '{word}'"
+
+
+@pytest.mark.parametrize("bad", [" ", "/", "", "--", None, "*"])
+def test_a_separator_the_service_refuses_raises(bad):
+    with pytest.raises(ValueError, match="separator"):
+        deterministic_name("acme", "fn", "x", separator=bad)
+
+
+def test_parts_containing_the_separator_can_collide_and_the_docstring_says_so():
+    assert deterministic_name(("a-b", "c"), "fn") == deterministic_name(("a", "b-c"), "fn")
+    assert "can build one name from different inputs" in deterministic_name.__doc__

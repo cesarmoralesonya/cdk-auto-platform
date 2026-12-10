@@ -42,11 +42,14 @@ api_stack.add_dependency(compute_stack)
 grant_invoke_account_scoped(fn)  # API Gateway may invoke from this account and region, no API id needed
 ```
 
-- `deterministic_name` raises when a part is empty, has a character the service refuses, or the name is longer than
-  `max_length` (64 by default, the Lambda limit). Pass `prefix` to keep names that are already deployed: adopting the
+- `deterministic_name` raises when a part is empty, has a character the service refuses, or the separator is not one allowed character,
+  or the name is longer than `max_length` (64 by default, the Lambda limit). Parts that contain the separator can build
+  the same name from different inputs (`a-b`,`c` and `a`,`b-c`), which fails at deploy with an already exists error. Pass `prefix` to keep names that are already deployed: adopting the
   helper then never renames a resource.
 - Deploy the publishing stack first. A reader deployed before it fails at deploy and the message names the missing
   parameter. Deleting the publisher breaks every reader, so remove readers first.
 - `grant_invoke_account_scoped` needs a stack with a concrete account and region and raises otherwise. The permission
-  is limited to `apigateway.amazonaws.com` and to this account and region.
+  is limited to `apigateway.amazonaws.com`, but within this account and region it admits EVERY API Gateway API, any
+  stage, method and path, including an API with no authorizer added later. Use it only where every API of the account
+  is trusted to reach that function; the alternative is a per API grant, which needs the API id and so a dependency.
 - A writer with `ssm:PutParameter` on the path can redirect an invoke target: scope that permission to the path.
