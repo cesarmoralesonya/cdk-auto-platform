@@ -10,7 +10,7 @@
 ## 3. Docs
 
 - [x] 3.1 Update `docs/stack-pattern.md` with the two grants, the authorizer ARN format and the not verified note
-- [ ] 3.2 Merge the delta into `openspec/specs/stack-references` when the change is archived after merge
+- [x] 3.2 Merge the delta into `openspec/specs/stack-references` when the change is archived after merge
 
 ## 4. Verify
 
