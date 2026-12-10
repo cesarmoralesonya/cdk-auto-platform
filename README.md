@@ -39,6 +39,7 @@ pip install -e .
 - **Networking**: VPC and networking configurations
 - **IAM Management**: Federated identity and role management
 - **Secrets Management**: Secure handling of application secrets
+- **Split Signing Keys**: KMS keys with separate sign and verify grants (`docs/split-key.md`)
 
 ## Development
 
