@@ -48,4 +48,18 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- 1.1 (not fully verified): the products' gateway code and the permission collapse could not be read in this session
+  (iden-q is outside the repository scope; xtellaris is read only by decision of the owner). What is in, taken from
+  `03-architecture-fit.md` and `06-findings-xtellaris.md` only: stage and per route throttles (in), gateway responses
+  with CORS (in), per feature command and query proxy enrolment with public lists as parameters (in), the request
+  authorizer and the Cognito authorizer (out, own changes), route lists and throttle numbers (out, the product's),
+  permission collapse (out: nothing read says it is generic, so it is not built; revisit when someone reads the code).
+- A REST API publishes no 429 metric; throttles count inside `4XXError`. The alarm named for 429 is the 4xx alarm.
+- CDK creates the account wide API Gateway log role (`AWS::ApiGateway::Account`) by default. The package turns it off
+  so adopting it never changes an account setting.
+- A stage logical id override and an authorizer logical id override are applied with `override_logical_id`; the
+  deployment keeps its content hash id.
+- Commands are POST and queries are GET on `/<feature>/{commands,queries}/{proxy+}`. That layout is this package's
+  choice; an adopter whose paths differ needs a parameter, which is not added until one asks.
+- Stricter than the spec: a route that is public in the `AuthSpec` but in no public list raises instead of being
+  protected, so the list and the spec cannot disagree.
