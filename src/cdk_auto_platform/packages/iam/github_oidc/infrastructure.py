@@ -4,8 +4,8 @@ from typing import Optional, Sequence
 from aws_cdk import aws_iam as iam, CfnOutput, Aws
 from constructs import Construct
 
-_REPOSITORY = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0-9._-]+$")
-_ENVIRONMENT = re.compile(r"^[A-Za-z0-9._-]+$")
+_REPOSITORY = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0-9._-]+\Z")
+_ENVIRONMENT = re.compile(r"^[A-Za-z0-9._-]+\Z")
 _WILDCARDS = ("*", "?")
 
 _MIGRATION = (
