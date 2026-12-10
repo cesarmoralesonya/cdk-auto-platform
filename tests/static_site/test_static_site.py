@@ -27,9 +27,7 @@ def certificate(stack):
 
 @pytest.fixture
 def zone(stack):
-    return route53.HostedZone.from_hosted_zone_attributes(
-        stack, "Zone", hosted_zone_id="Z0000000000000", zone_name="example.com"
-    )
+    return _zone(stack)
 
 
 def build(stack, certificate, zone, **overrides):
@@ -91,10 +89,10 @@ def test_exactly_one_bucket_and_it_is_not_a_website(stack, certificate, zone):
 
 def test_no_allow_statement_names_a_wildcard_principal(stack, certificate, zone):
     build(stack, certificate, zone)
-    for st in _bucket_policy_statements(template(stack)):
-        if st["Effect"] == "Allow":
-            assert st["Principal"] != "*"
-            assert st["Principal"] != {"AWS": "*"}
+    principals = _allow_principals(template(stack))
+    assert principals
+    assert "*" not in principals
+    assert {"AWS": "*"} not in principals
 
 
 def test_only_the_distribution_may_read_the_bucket(stack, certificate, zone):
@@ -390,6 +388,10 @@ def _bucket_policy_statements(t: Template):
     policies = t.find_resources("AWS::S3::BucketPolicy")
     assert len(policies) == 1
     return next(iter(policies.values()))["Properties"]["PolicyDocument"]["Statement"]
+
+
+def _allow_principals(t: Template) -> list:
+    return [s["Principal"] for s in _bucket_policy_statements(t) if s["Effect"] == "Allow"]
 
 
 def _distribution_config(t: Template) -> dict:

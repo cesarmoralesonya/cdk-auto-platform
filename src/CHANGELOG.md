@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `StaticSite` (`cdk_auto_platform.packages.static_site`): a private bucket behind a CloudFront distribution with alias records. Requires a certificate, a hosted zone and domain names; SPA error responses are opt in. See `docs/static-site.md`.
+
 ### Breaking changes
 
 - `GitHubOidc` now requires `repositories` (a non empty list of `owner/repo`) and accepts an optional `environments` list. The role trust policy now conditions on `sub` as well as `aud`. Version 1 trusted every repository on github.com.
