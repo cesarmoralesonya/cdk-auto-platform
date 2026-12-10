@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-serverless-composition. Update Purpose after archive.
+A declaration of the architecture style (synchronous or event driven) and the authentication that builds any valid combination from the library's packages. Style and authentication are independent inputs; messaging exists only for the event driven style; a blueprint without an architecture is refused by the builder and synthesises as before elsewhere; a combination the auth model refuses never builds anything.
 
 ## Requirements
 
