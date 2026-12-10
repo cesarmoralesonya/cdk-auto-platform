@@ -3,7 +3,7 @@ import json
 import pathlib
 
 import pytest
-from aws_cdk import App, Environment, Stack
+from aws_cdk import App, Aws, Environment, Stack
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk.assertions import Template
 
@@ -210,11 +210,17 @@ def test_authorizer_grant_other_account_or_region_does_not_match():
 # Requirement: the integration grant is unchanged
 def test_integration_grant_output_is_unchanged():
     stack = Stack(App(), "S", env=ENV)
-    grant_invoke_account_scoped(_function(stack))
+    fn = _function(stack)
+    grant_invoke_account_scoped(fn)
     (key, props), = _permission_props(stack)
     assert key.startswith("FnApiGatewayInvoke")
-    assert props["SourceArn"] == "arn:aws:execute-api:eu-west-1:111111111111:*/*/*/*"
-    assert props["SourceAccount"] == "111111111111"
+    assert props == {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {"Fn::GetAtt": [stack.get_logical_id(fn.node.default_child), "Arn"]},
+        "Principal": "apigateway.amazonaws.com",
+        "SourceAccount": "111111111111",
+        "SourceArn": "arn:aws:execute-api:eu-west-1:111111111111:*/*/*/*",
+    }
 
 
 # Requirement: both grants coexist on one function
@@ -233,6 +239,21 @@ def test_authorizer_grant_requires_a_concrete_environment():
     stack = Stack(App(), "S")
     with pytest.raises(ValueError, match="account and region"):
         grant_authorizer_invoke_account_scoped(_function(stack))
+
+
+PARTIAL_ENVIRONMENTS = {
+    "only account": Environment(account="111111111111"),
+    "only region": Environment(region="eu-west-1"),
+    "account token": Environment(account=Aws.ACCOUNT_ID, region="eu-west-1"),
+}
+
+
+@pytest.mark.parametrize("grant", [grant_invoke_account_scoped, grant_authorizer_invoke_account_scoped])
+@pytest.mark.parametrize("env", PARTIAL_ENVIRONMENTS.values(), ids=PARTIAL_ENVIRONMENTS.keys())
+def test_partial_environment_fails_closed_for_both_grants(grant, env):
+    stack = Stack(App(), "S", env=env)
+    with pytest.raises(ValueError, match="account and region"):
+        grant(_function(stack))
 
 
 def test_authorizer_grant_custom_permission_id():

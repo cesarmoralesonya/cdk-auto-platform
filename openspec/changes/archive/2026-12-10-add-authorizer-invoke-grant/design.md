@@ -11,6 +11,7 @@ API Gateway checks `lambda:InvokeFunction` against the function resource policy 
 
 ### D2. Pattern `*/authorizers/*`
 - Decision: `arn:{partition}:execute-api:{region}:{account}:*/authorizers/*`, with `SourceAccount` the stack account, exactly as the existing grant scopes account and region.
+- Caveat: `*` crosses slashes in ArnLike, so `*/authorizers/*` also matches an integration ARN like `a1/prod/GET/authorizers/x` if the same function is also an integration target on a path containing `authorizers`.
 - Rejected: `*` as the whole resource part. It would admit integration invokes too and loses the scoping to authorizer invokes.
 - Rejected: requiring the API id. It needs the REST API, so a stack dependency and a circular risk, which the library avoids for the same reason as the existing grant.
 
