@@ -1,19 +1,19 @@
 ## 1. Tests first
 
-- [ ] 1.1 Failing tests for the four requirements; verify they fail for the right reason
-- [ ] 1.2 Re-read the prices and limits of `02-nonfunctional.md` against the provider pages and record the date; verify each constant has its URL
+- [x] 1.1 Failing tests for the four requirements; verify they fail for the right reason
+- [x] 1.2 Re-read the prices and limits of `02-nonfunctional.md` against the provider pages and record the date; verify each constant has its URL
 
 ## 2. Implementation
 
-- [ ] 2.1 Constants module with units, sources and dates (depends: 1.2); verify the completeness test passes
-- [ ] 2.2 `report_serverless_limits` and the staleness rule (depends: 2.1); verify the annotation scenarios pass
-- [ ] 2.3 `docs/serverless-limits.md` (depends: 2.2); verify every figure cites a constant
+- [x] 2.1 Constants module with units, sources and dates (depends: 1.2); verify the completeness test passes
+- [x] 2.2 `report_serverless_limits` and the staleness rule (depends: 2.1); verify the annotation scenarios pass
+- [x] 2.3 `docs/serverless-limits.md` (depends: 2.2); verify every figure cites a constant
 
 ## 3. Verify
 
-- [ ] 3.1 `openspec validate report-serverless-limits-at-synth --strict --no-interactive` passes; verify the command output is clean
-- [ ] 3.2 Run `cdk synth` of the test fixture and compare the template with the previous version; verify the diff is only the new resources
-- [ ] 3.3 Write the IAM simulation commands for any new grant (the owner runs them); verify each lists the allowed actions and one denied
+- [x] 3.1 `openspec validate report-serverless-limits-at-synth --strict --no-interactive` passes; verify the command output is clean
+- [x] 3.2 Run `cdk synth` of the test fixture and compare the template with the previous version; verify the diff is only the new resources
+- [x] 3.3 Write the IAM simulation commands for any new grant (the owner runs them); verify each lists the allowed actions and one denied
 
 ## 4. Release
 
