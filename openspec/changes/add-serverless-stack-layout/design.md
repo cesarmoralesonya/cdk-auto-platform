@@ -48,4 +48,14 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- Task 1.2 is not done: the iden-q repository is outside this session's scope, so `app.py` and the five stacks were not read. The order and tags come from D4 of `03-architecture-fit.md` and from `TagRulesBuilder`. D4 says "messaging then database"; the spec and this design only require persistence and messaging before compute, so the builder adds no edge between persistence and messaging. The proposal text "messaging and compute after persistence" is therefore not encoded for messaging. The owner should compare with iden-q at adoption.
+- Only the API to compute prerequisite raises. Compute without persistence or messaging is allowed (the spec scenario "Two concerns" builds persistence and compute), and the edges are added only for requested concerns.
+- A circular dependency is refused by CDK when `add_dependency` is called, earlier than synth as the threat model said. The test asserts that.
+- A direct cross stack reference makes CDK emit an export by itself. The no export check therefore also has a test that proves the check sees one, and the base class refuses `export_value` and fails synth on an Output with an export name.
+- The shared base class is `ServerlessConcernStack` in `stacks/serverless/concern_stack/component.py` so that it also satisfies the layout guard. The builder module `serverless_stacks.py` holds no stack class.
+- The guard matches base class names ending in `Stack`; an alias without that suffix is not seen (said in `docs/stack-layout.md`).
+- The builder also takes `stack_types`, so a product supplies its subclass; the design did not name it but the base classes create nothing, so the builder would otherwise be unusable.
+- Task 3.2: no `cdk` CLI here. `App.synth()` of all five concerns gives five empty templates (no resources, no outputs), so the diff against the previous version is only the new stacks. The `cdk list` order was read from the cloud assembly instead.
+- Task 3.3: no IAM grant is added, so there are no simulation commands.
+- Tasks 4.1 and 4.2 are pending: the owner dispatches the release. `README.md` has no roadmap section on main, so there is nothing to tick there yet.
+- The automated corner case and security gates were not run (plugin unavailable); the threat review was manual.

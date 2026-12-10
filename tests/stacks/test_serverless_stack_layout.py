@@ -176,12 +176,11 @@ def test_a_failed_build_leaves_the_app_without_stacks(tenant):
     assert len(app.node.children) == 0
 
 
-def test_a_circular_dependency_added_by_a_consumer_fails_at_synth(tenant):
-    app = App()
-    built = ServerlessStacks.build(app, tenant, ["persistence", "compute"])
-    built[ServerlessConcern.PERSISTENCE].add_dependency(built[ServerlessConcern.COMPUTE])
-    with pytest.raises(Exception, match="(?i)cycle|circular"):
-        app.synth()
+def test_a_circular_dependency_added_by_a_consumer_is_refused_by_cdk(tenant):
+    """CDK raises when the edge is added, which is earlier than synth."""
+    built = ServerlessStacks.build(App(), tenant, ["persistence", "compute"])
+    with pytest.raises(Exception, match="(?i)cycl"):
+        built[ServerlessConcern.PERSISTENCE].add_dependency(built[ServerlessConcern.COMPUTE])
 
 
 # Requirement: No CloudFormation exports
