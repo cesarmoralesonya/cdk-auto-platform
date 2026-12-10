@@ -48,4 +48,38 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+Each task writes what it taught that this design did not say.
+
+### Verification debt of the first adopter (task 1.2)
+
+Source: the "Not verified" line of `docs/discovery/composable-reference-architectures/04-auth-fit.md` and the Context of this
+design. Nothing below was exercised on a live API by this change, because it needs an AWS account. The first middleware that
+adopts the package closes each item in dev and writes the result here.
+
+| # | Not verified | How the adopter closes it |
+| --- | --- | --- |
+| 1 | A deployment of a stack that holds the plans, the stage and the key source | `cdk deploy` to dev, then read the usage plan and the stage back |
+| 2 | A keyless request to a metered method answers 403 | Call it without a key and record the status and body |
+| 3 | A request over the plan rate answers 429, and over the quota answers 429 | Send above the rate, then above a small test quota |
+| 4 | The authorizer returning the key (key source `AUTHORIZER`) is metered on that key | Return `usageIdentifierKey` from the authorizer and read the key id in the access log |
+| 5 | How long a disabled key keeps passing | Disable a key while sending requests and record the seconds until the first refusal; do not promise a time to a partner before this is measured |
+| 6 | The IAM simulation of `grant_manage_keys` against the real role | The owner runs the commands of `docs/usage-plans.md` (task 3.3) |
+| 7 | An authorizer cache holds a decision, and therefore the key, for its TTL | Change the key of a caller and record how long the old key is still used |
+
+
+### What the work taught (tasks 2.1 to 3.3)
+
+- **The rollback in Operations does not hold as written.** "Detach the plan, which removes the limit but not the access" is
+  not what a method with `apiKeyRequired` does: a key that belongs to no plan of the stage is refused, so detaching would
+  lock every caller out. This change documents the safe rollback instead (take the group out of the metered mechanisms in
+  the `AuthSpec`, deploy, then delete the plans) and lists the behaviour as not verified on a live API.
+- **The key is required by `RestApiPackage`, not by each strategy.** A public group declared as abuse protection never
+  asks its strategy for options, so the requirement lives in `RestApiPackage` and applies to every strategy. The usage plan
+  package adds a guard that checks the synthesised methods, so a method added by hand is caught too.
+- **Key creation cannot be scoped to one API and key update is account wide.** API Gateway key ARNs carry no API. The grant
+  limits attachment to this API's plans and documents the two residual limits.
+- **The authenticator is built from `unmetered_spec(spec)`.** The Cognito and request authorizer pugs refuse a metered
+  group by design, so the metered strategy wraps them and keeps the full spec.
+- **Synth diff (task 3.2).** An API with no metered group synthesises byte for byte as before. Metering the fixture adds
+  the plans, sets `ApiKeySourceType` on the API, sets `ApiKeyRequired` on the metered methods, and therefore gives the
+  deployment a new logical id (CDK derives it from the methods), which replaces the deployment and re-points the stage.
