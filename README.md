@@ -41,6 +41,7 @@ pip install -e .
 - **Secrets Management**: Secure handling of application secrets
 - **Split Signing Keys**: KMS keys with separate sign and verify grants (`docs/split-key.md`)
 - **Static site hosting**: Private bucket behind CloudFront with alias records (`docs/static-site.md`)
+- **Lambda authorizer**: Request authorizer with explicit cache TTL, identity sources and fail mode (`docs/lambda-authorizer.md`)
 - **Lambda build context**: Derive per image asset exclusions from a Dockerfile (see `docs/lambda-build-context.md`)
 
 ## Development
