@@ -26,4 +26,11 @@ Deploy order: the publishing stack first, the reading stack after it, by `add_de
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- `ssm_parameter_name` was added beside `deterministic_name`: the SSM path uses `/` as separator and a different length limit (1011), so one builder with a separator flag would have hidden two rule sets.
+- `grant_invoke_account_scoped` raises on a stack without a concrete account and region. The plan did not say it, but an environment agnostic stack would force a wildcard account, which the requirement forbids.
+- `SsmArnReader` uses a CloudFormation SSM parameter type, so a missing parameter fails at deploy and the message names it. It is a `Construct` (not a subclass) because the value is a token, not a resource.
+- The two stack synth test filters the `BootstrapVersion` parameter that CDK adds to environment specific stacks.
+- The guard test matches `iden-q` and similar strings, not `iden`, which would flag `identity`.
+- Task 4.1 (release) is pending: the owner dispatches releases one at a time. The commit trailer of the first pull request names another session link; fixing it needed a force push, which the rules forbid.
+- Pull request 19 was merged by the owner after the auto merge call was denied by the permission classifier.
+- No real consumer synth diff was run; quality and security scanners were not installed.
