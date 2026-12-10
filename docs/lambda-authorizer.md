@@ -57,6 +57,8 @@ is resource metadata.
 | Cost at TTL 0 | $0.28 per million requests for a 20 ms, 256 MB function plus the request fee, about $28 per month at 100 million requests | `docs/serverless-limits.md`, table of the request path |
 | Latency at TTL 0 | One extra function invocation in the request path. **No millisecond figure was measured**, so none is stated | `02-nonfunctional.md`, latency row |
 
+With a TTL above 0 the policy the function returns is reused for every method of the API, so it must cover every method the caller may reach (a policy for one method makes the others answer 403 until the entry expires). Source: the Lambda authorizers page above, as carried in `04-auth-fit.md`.
+
 Cache hit rates and cold start time are not measured here. Provisioned concurrency for the authorizer is the consumer's lever.
 
 ## The invoke permission
