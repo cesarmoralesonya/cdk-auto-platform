@@ -5,8 +5,8 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 Topic, queues, filters and dead letter queues (depends: 1.2); verify the queue scenarios pass
-- [ ] 2.2 Encryption, event sources and the opt in alarm (depends: 2.1); verify the encryption and alarm scenarios pass
+- [x] 2.1 Topic, queues, filters and dead letter queues (depends: 1.2); verify the queue scenarios pass
+- [x] 2.2 Encryption, event sources and the opt in alarm (depends: 2.1); verify the encryption and alarm scenarios pass
 - [ ] 2.3 Docs with the at least once rule and the SQS limits cited (depends: 2.2); verify each figure cites its source
 
 ## 3. Verify

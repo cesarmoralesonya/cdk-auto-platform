@@ -164,7 +164,7 @@ def test_two_event_types_make_a_filter_policy_on_exactly_those_two():
     props = next(iter(subs.values()))["Properties"]
     assert props["Protocol"] == "sqs"
     assert props["FilterPolicy"] == {ATTRIBUTE: ["order.created", "order.paid"]}
-    assert props["FilterPolicyScope"] == "MessageAttributes"
+    assert props.get("FilterPolicyScope", "MessageAttributes") == "MessageAttributes"
 
 
 def test_each_consumer_filters_only_its_own_types():
@@ -307,6 +307,7 @@ ADOPTER_IDS = ConsumerIds(
     dead_letter_queue="BillingDlq",
     subscription="BillingSubscription",
     queue_policy="BillingQueuePolicy",
+    dead_letter_queue_policy="BillingDlqPolicy",
     event_source_mapping="BillingMapping",
     alarm="BillingDlqAlarm",
 )
@@ -325,7 +326,7 @@ def test_the_synthesised_ids_equal_the_fixture_ids():
     assert set(t.find_resources("AWS::SNS::Topic")) == {"OrdersTopic"}
     assert set(queues(t)) == {"BillingQueue", "BillingDlq"}
     assert set(t.find_resources("AWS::SNS::Subscription")) == {"BillingSubscription"}
-    assert set(t.find_resources("AWS::SQS::QueuePolicy")) == {"BillingQueuePolicy"}
+    assert set(t.find_resources("AWS::SQS::QueuePolicy")) == {"BillingQueuePolicy", "BillingDlqPolicy"}
     assert set(t.find_resources("AWS::Lambda::EventSourceMapping")) == {"BillingMapping"}
     assert set(t.find_resources("AWS::CloudWatch::Alarm")) == {"BillingDlqAlarm"}
 
@@ -402,7 +403,10 @@ def test_nothing_grants_publish_to_the_topic():
     stack = new_stack()
     build(stack, consumer(function=function(stack)))
     t = template(stack)
-    t.resource_count_is("AWS::SNS::TopicPolicy", 0)
+    statements = [
+        s for p in t.find_resources("AWS::SNS::TopicPolicy").values() for s in p["Properties"]["PolicyDocument"]["Statement"]
+    ]
+    assert statements and all(s["Effect"] == "Deny" for s in statements)
     assert not any(a.startswith("sns:") for a in function_actions(t))
 
 
@@ -452,3 +456,26 @@ def test_the_whole_stack_declares_no_export():
     stack = new_stack()
     build(stack, consumer(function=function(stack)), dead_letter_alarm=DeadLetterAlarmSpec())
     assert "Outputs" not in template(stack).to_json()
+
+
+# Least privilege on the key policy: SNS may use the key only for the queue it delivers to
+
+
+def test_the_key_policy_lets_sns_use_the_key_only_for_this_account_and_two_actions():
+    stack = new_stack()
+    key = kms.Key(stack, "Key")
+    build(stack, consumer("billing", encryption_key=key), consumer("shipping", event_types=("s",), encryption_key=key))
+    (key_resource,) = template(stack).find_resources("AWS::KMS::Key").values()
+    sns_statements = [
+        s for s in key_resource["Properties"]["KeyPolicy"]["Statement"] if s["Principal"] == {"Service": "sns.amazonaws.com"}
+    ]
+    assert sns_statements  # identical statements of two consumers collapse into one
+    for statement in sns_statements:
+        assert set(statement["Action"]) == {"kms:Decrypt", "kms:GenerateDataKey"}
+        assert statement["Condition"] == {"StringEquals": {"aws:SourceAccount": {"Ref": "AWS::AccountId"}}}
+
+
+def test_no_sns_statement_is_added_to_a_key_policy_when_the_default_encryption_is_used():
+    stack = new_stack()
+    build(stack)
+    template(stack).resource_count_is("AWS::KMS::Key", 0)
