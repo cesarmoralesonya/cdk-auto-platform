@@ -39,6 +39,7 @@ pip install -e .
 - **Networking**: VPC and networking configurations
 - **IAM Management**: Federated identity and role management
 - **Secrets Management**: Secure handling of application secrets
+- **Lambda build context**: Derive per image asset exclusions from a Dockerfile (see `docs/lambda-build-context.md`)
 
 ## Development
 

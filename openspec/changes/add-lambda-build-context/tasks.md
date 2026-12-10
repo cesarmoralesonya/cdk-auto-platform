@@ -1,17 +1,17 @@
 ## 1. Tests first
 
-- [ ] 1.1 Failing tests for the three requirements, with a hash comparison fixture
-- [ ] 1.2 A guard test that the package carries no product string
+- [x] 1.1 Failing tests for the three requirements, with a hash comparison fixture
+- [x] 1.2 A guard test that the package carries no product string
 
 ## 2. Implementation
 
-- [ ] 2.1 The Dockerfile reader (multi stage, `--from`, wildcards)
-- [ ] 2.2 Path escape refusal
-- [ ] 2.3 Docs with the monorepo explanation
+- [x] 2.1 The Dockerfile reader (multi stage, `--from`, wildcards)
+- [x] 2.2 Path escape refusal
+- [x] 2.3 Docs with the monorepo explanation
 
 ## 3. Verify
 
-- [ ] 3.1 `openspec validate add-lambda-build-context` passes
+- [x] 3.1 `openspec validate add-lambda-build-context` passes
 - [ ] 3.2 Run it against a real multi image repository's Dockerfiles and report the exclusions it derived
 
 ## 4. Release
