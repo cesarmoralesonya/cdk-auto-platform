@@ -5,6 +5,12 @@
 ### Features
 
 - `CqrsFunctions` (`packages/cqrs_functions`): one command and one query function per declared feature, built with `LambdaPug`, with declared table access and a per function hook for everything product specific. See `docs/cqrs-functions.md`.
+### Added
+
+- `StaticSite` (`cdk_auto_platform.packages.static_site`): a private bucket behind a CloudFront distribution with alias records. Requires a certificate, a hosted zone and domain names; SPA error responses are opt in. See `docs/static-site.md`.
+### New
+
+- `DomainEvents` (`cdk_auto_platform.packages.domain_events`): one SNS topic and, per consumer, a queue filtered on an event type attribute, a dead letter queue with a required `max_receive_count`, SQS managed encryption unless a key is given, an event source mapping with an explicit batch size and an opt in dead letter depth alarm. Additive; see `docs/domain-events.md`.
 
 ### Breaking changes
 

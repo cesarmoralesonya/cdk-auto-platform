@@ -27,6 +27,17 @@ def _limit(name: str) -> str:
     return f"{constant(name).value:,}"
 
 
+def _carried(*names: str) -> str:
+    return " (carried over, not re-read)" if any(not constant(n).verified for n in names) else ""
+
+
+def _read_label() -> str:
+    verified = [c.read_on for c in SERVERLESS_LIMIT_CONSTANTS if c.verified]
+    carried = sorted(c.name for c in SERVERLESS_LIMIT_CONSTANTS if not c.verified)
+    label = f"constants re-read {min(verified).isoformat()}"
+    return label + (f", carried over and not re-read: {', '.join(carried)}" if carried else "")
+
+
 def build_report(assumptions: ServerlessAssumptions) -> str:
     a = assumptions
     tier = a.identity_tier
@@ -34,7 +45,7 @@ def build_report(assumptions: ServerlessAssumptions) -> str:
     monthly_requests = a.requests_per_month
     request_month = request_cost_per_million(a) * monthly_requests / 1_000_000
     return (
-        f"Serverless limits, constants read {max(c.read_on for c in SERVERLESS_LIMIT_CONSTANTS).isoformat()}. "
+        f"Serverless limits, {_read_label()}. "
         f"Assumptions are not measurements. "
         f"Request path: {_usd(request_cost_per_million(a))} per million requests "
         f"(assumed: command {a.command_ms} ms at {a.command_memory_mb} MB, authorizer {a.authorizer_ms} ms at "
@@ -46,13 +57,13 @@ def build_report(assumptions: ServerlessAssumptions) -> str:
         f"Crossover: about {crossover_million_requests(a):,.0f} million requests per month, above which "
         f"{a.container_tasks} Fargate tasks of {a.container_vcpu:g} vCPU and {a.container_memory_gb:g} GB at "
         f"{_usd(container_cost_per_month(a))} per month are cheaper on compute alone "
-        f"(assumed: no load balancer, one task serves the load, to be measured). "
+        f"(assumed: no load balancer, one task serves the load, to be measured){_carried('fargate_price_per_vcpu_hour_x86', 'fargate_price_per_gb_hour_x86')}. "
         f"Account limits per Region: API Gateway REST {_limit('apigw_rest_throttle_rate_default')} requests per "
         f"second steady and {_limit('apigw_rest_throttle_burst_default')} burst "
         f"({_limit('apigw_rest_throttle_rate_new_region')} and {_limit('apigw_rest_throttle_burst_new_region')} "
         f"in some newer Regions), payload {_limit('apigw_payload_max')} MB, "
         f"{_limit('apigw_api_keys_per_region')} API keys, {_limit('apigw_usage_plans_per_region')} usage plans, "
-        f"authorizer cache at most {_limit('apigw_authorizer_cache_ttl_max')} s, "
+        f"authorizer cache at most {_limit('apigw_authorizer_cache_ttl_max')} s{_carried('apigw_authorizer_cache_ttl_max')}, "
         f"Lambda {_limit('lambda_concurrency_default')} concurrent executions. "
         f"Method and refresh: {DOC}."
     )
