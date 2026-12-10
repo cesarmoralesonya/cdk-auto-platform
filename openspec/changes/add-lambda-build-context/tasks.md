@@ -12,7 +12,7 @@
 ## 3. Verify
 
 - [x] 3.1 `openspec validate add-lambda-build-context` passes
-- [ ] 3.2 Run it against a real multi image repository's Dockerfiles and report the exclusions it derived
+- [ ] 3.2 Run it against a real multi image repository's Dockerfiles and report the exclusions it derived (not verified: the repository could not be attached, see `docs/measurements/lambda-build-context.md`)
 
 ## 4. Release
 
