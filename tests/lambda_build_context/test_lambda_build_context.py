@@ -44,7 +44,7 @@ def test_unrelated_file_does_not_change_the_hash(tmp_path):
     exclusions = lambda_context_exclusions("fn_a/Dockerfile", root)
     before = asset_hash(root, exclusions)
 
-    (root / "other/thing.py").write_text("x = 2\n")
+    (root / "other/thing.py").write_text("x = 2  # a longer line so size differs\n")
     (root / "README.md").write_text("changed\n")
     (root / "node_modules/pkg/index.js").write_text("changed\n")
     (root / "brand_new.txt").write_text("new\n")
@@ -72,7 +72,7 @@ def test_source_change_changes_the_hash(tmp_path, changed):
 def test_unrelated_file_changes_the_hash_without_exclusions(tmp_path):
     root = make_repo(tmp_path, BASIC)
     before = asset_hash(root, [])
-    (root / "other/thing.py").write_text("x = 2\n")
+    (root / "other/thing.py").write_text("x = 2  # a longer line so size differs\n")
     assert asset_hash(root, []) != before
 
 
