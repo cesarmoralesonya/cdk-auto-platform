@@ -4,8 +4,8 @@
 
 ## 2. Implementation
 
-- [ ] 2.1 `ServerlessArchitecture` and the optional blueprint field (depends: 1.1); verify the existing tenant scenario passes
-- [ ] 2.2 `ServerlessPlatformBuilder` (depends: 2.1); verify the matrix and messaging scenarios pass
+- [x] 2.1 `ServerlessArchitecture` and the optional blueprint field (depends: 1.1); verify the existing tenant scenario passes
+- [x] 2.2 `ServerlessPlatformBuilder` (depends: 2.1); verify the matrix and messaging scenarios pass
 - [ ] 2.3 Docs: the matrix, the six cells with their cost line and an example for each style (depends: 2.2); verify every example synthesises
 
 ## 3. Verify

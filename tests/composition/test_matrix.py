@@ -104,7 +104,7 @@ def test_the_same_declaration_changes_only_the_messaging_concern_between_the_sty
     sync, event = build_cell("synchronous", "cognito"), build_cell("event_driven", "cognito")
     assert set(event.platform.stacks) - set(sync.platform.stacks) == {ServerlessConcern.MESSAGING}
     for concern in sync.platform.stacks:
-        assert sync.template(concern).to_json()["Resources"].keys() == event.template(concern).to_json()["Resources"].keys()
+        assert sync.template(concern).to_json().get("Resources", {}).keys() == event.template(concern).to_json().get("Resources", {}).keys()
 
 
 def test_building_twice_gives_equal_templates():
@@ -117,3 +117,12 @@ def test_a_cell_is_built_from_the_declaration_alone():
     app = App()
     platform = build(app, "synchronous", spec_for("cognito"))
     assert platform.architecture.auth.groups[0].name == "cognito"
+
+
+@pytest.mark.parametrize("style", STYLES)
+@pytest.mark.parametrize("auth", MATRIX_AUTH)
+def test_the_auth_aspect_is_live_on_every_cell_an_open_method_added_later_fails_synth(style, auth):
+    cell = build_cell(style, auth)
+    cell.platform.api.api.root.add_resource("leak").add_method("GET")
+    with pytest.raises(Exception, match="no authorization and is not in the public list"):
+        cell.template(ServerlessConcern.API)

@@ -25,10 +25,10 @@ def test_the_report_is_written_once_per_platform_and_not_per_stack():
 def test_assumptions_are_a_parameter_of_the_report():
     from aws_cdk import App
 
-    from tests.composition.support import build, spec_for
+    from tests.composition.support import build, enrol_orders, spec_for
 
-    app = App()
-    platform = build(app, "synchronous", spec_for("cognito"), limits_assumptions=ServerlessAssumptions(requests_per_user_per_month=1234))
+    platform = build(App(), "synchronous", spec_for("cognito"), limits_assumptions=ServerlessAssumptions(requests_per_user_per_month=1234))
+    enrol_orders(platform)
     messages = Annotations.from_stack(platform.stacks[ServerlessConcern.API]).find_info("*", REPORT)
     assert "1234 requests per user per month" in messages[0].entry.data
 
