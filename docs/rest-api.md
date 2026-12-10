@@ -15,6 +15,7 @@ api = RestApiPackage(
     allow_origin="https://app.example.com",                      # required, the origin of the gateway error responses
     public_queries=["catalog"],                                  # feature lists, explicit; the rest is protected
     route_throttles={"POST /orders/commands/{proxy+}": Throttle(...)},
+    invoke_permissions="per_route",                              # or "per_function": one statement per function
     api_logical_id="...", stage_logical_id="...", authorizer_logical_id="...",   # keep ids already deployed
 )
 api.enrol_feature("orders", commands=orders_command_fn, queries=orders_query_fn)
@@ -66,9 +67,23 @@ The figures are those read for `docs/discovery/composable-reference-architecture
 
 ## Grants and how to check them
 
-The package adds one grant per enrolled function and side: a Lambda resource policy statement that lets API Gateway
-invoke the function (`lambda:InvokeFunction`, principal `apigateway.amazonaws.com`, source ARN of that method and stage
-only), plus one for the console test invoke. It adds no IAM role: the account wide API Gateway log role is not created.
+By default (`invoke_permissions="per_route"`) the package adds two Lambda resource policy statements per enrolled
+function and side: one that lets API Gateway invoke the function (`lambda:InvokeFunction`, principal
+`apigateway.amazonaws.com`, source ARN of that method and stage only) and one for the console test invoke. A feature
+served by one function on both sides therefore adds four statements to its policy. This is the shape every earlier
+version renders and its logical ids are unchanged. It adds no IAM role: the account wide API Gateway log role is not
+created.
+
+`invoke_permissions="per_function"` renders one statement for each distinct function instead, with the source ARN
+`arn:<partition>:execute-api:<region>:<account>:<api id>/*/*/*`: this API only, any stage (the test invoke included),
+method and path. The API reaches a function only through an integration that names it, so the enrolled routes are the
+only way in; a route you add by hand to the same API for the same function is allowed without a statement of its own.
+The statements sit under the package with an id built from the function's node id, in the stack of the API. An unknown
+value raises at construction. An imported function that cannot take a statement gets none in either mode.
+
+Switching a deployed stack from `"per_route"` to `"per_function"` replaces the permission resources and nothing else:
+CloudFormation creates the new statement and deletes the old ones in the same update. This replacement order was not
+exercised against an account when the option was written, so read the change set before the first deploy.
 
 The owner runs these checks after a deploy. They were not run when this package was written. Replace the angle brackets.
 

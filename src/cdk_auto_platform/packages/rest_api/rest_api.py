@@ -1,6 +1,6 @@
 from typing import Any, Mapping, Optional, Sequence, Set, Tuple
 
-from aws_cdk import Aspects
+from aws_cdk import Aspects, Names
 from aws_cdk import aws_apigateway as apigw
 from aws_cdk import aws_lambda as lambda_
 from constructs import Construct
@@ -66,12 +66,14 @@ class RestApiPackage(Construct):
         stage_logical_id: Optional[str] = None,
         authorizer_logical_id: Optional[str] = None,
         rest_api_name: Optional[str] = None,
+        invoke_permissions: str = "per_route",
     ):
         cfg = settings.validate(**{k: v for k, v in locals().items() if k not in ("self", "scope", "id", "__class__")})
         super().__init__(scope, id)
         self._cfg = cfg
         self._enrolled: Set[str] = set()
         self._routes: Set[str] = set()
+        self._granted: Set[str] = set()
         self._features: dict = {COMMANDS: set(), QUERIES: set()}
         self._public_routes: Set[str] = set(cfg.public_routes)
         for route in cfg.public_routes:
@@ -156,9 +158,32 @@ class RestApiPackage(Construct):
 
     def _add_proxy(self, resource: apigw.Resource, feature: str, kind: str, fn: lambda_.IFunction, options: apigw.MethodOptions) -> None:
         proxy = resource.add_resource(kind).add_resource("{proxy+}")
-        proxy.add_method(_METHOD[kind], apigw.LambdaIntegration(fn, proxy=True), **_method_kwargs(options))
+        method = proxy.add_method(_METHOD[kind], apigw.LambdaIntegration(fn, proxy=True), **_method_kwargs(options))
+        if self._cfg.invoke_permissions == "per_function":
+            self._collapse_permissions(method, fn)
         self._features[kind].add(feature)
         self._routes.add(self._feature_route(feature, kind))
+
+    def _collapse_permissions(self, method: apigw.Method, fn: lambda_.IFunction) -> None:
+        """Replace the per route statements the integration made with one statement per function, scoped to this API.
+
+        A function that took no statement (an imported one) gets none, so both modes grant the same functions.
+        """
+        created = [child for child in method.node.children if isinstance(child, lambda_.CfnPermission)]
+        for permission in created:
+            method.node.try_remove_child(permission.node.id)
+        key = Names.node_unique_id(fn.node)
+        if not created or key in self._granted:
+            return
+        self._granted.add(key)
+        lambda_.CfnPermission(
+            self,
+            f"InvokeFrom{key}",
+            action="lambda:InvokeFunction",
+            function_name=fn.function_arn,
+            principal="apigateway.amazonaws.com",
+            source_arn=self.api.arn_for_execute_api("*", "/*", "*"),
+        )
 
     def _create_api(self) -> apigw.RestApi:
         cfg = self._cfg

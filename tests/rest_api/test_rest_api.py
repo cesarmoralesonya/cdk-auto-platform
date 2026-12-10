@@ -1,6 +1,7 @@
 import pathlib
 
 import pytest
+from aws_cdk import App, Environment, Stack
 from aws_cdk import aws_apigateway as apigw
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_sns as sns
@@ -13,6 +14,19 @@ from tests.models.auth.test_no_product_strings import find_product_strings
 from tests.rest_api.conftest import ORIGIN, StubAuthorization
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+
+
+# Recorded from the version before invoke_permissions existed: logical ids are API
+DEFAULT_PERMISSION_IDS = [
+    "RestApibillingcommandsproxyPOSTApiPermissionTestStackRestApi2E5E4A41POSTbillingcommandsproxyB9C9271A",
+    "RestApibillingcommandsproxyPOSTApiPermissionTestTestStackRestApi2E5E4A41POSTbillingcommandsproxy5F3B433F",
+    "RestApibillingqueriesproxyGETApiPermissionTestStackRestApi2E5E4A41GETbillingqueriesproxy1C8BDDB0",
+    "RestApibillingqueriesproxyGETApiPermissionTestTestStackRestApi2E5E4A41GETbillingqueriesproxyCD9C534C",
+    "RestApiorderscommandsproxyPOSTApiPermissionTestStackRestApi2E5E4A41POSTorderscommandsproxy91A19974",
+    "RestApiorderscommandsproxyPOSTApiPermissionTestTestStackRestApi2E5E4A41POSTorderscommandsproxy7F5495D2",
+    "RestApiordersqueriesproxyGETApiPermissionTestStackRestApi2E5E4A41GETordersqueriesproxy35BFB81A",
+    "RestApiordersqueriesproxyGETApiPermissionTestTestStackRestApi2E5E4A41GETordersqueriesproxy3E7C009E",
+]
 
 
 def build(stack, strategy, throttle, **kwargs):
@@ -219,6 +233,112 @@ def test_the_package_adds_only_api_gateway_and_invoke_permission_resources(stack
         "AWS::Lambda::Permission",
     }
     Template.from_stack(stack).resource_count_is("AWS::IAM::Role", 1)  # the test function's own role only
+
+
+# Requirement: The default invoke permissions are unchanged
+def _two_features(stack, strategy, throttle, **kwargs):
+    one = lambda_.Function(
+        stack, "One", runtime=lambda_.Runtime.PYTHON_3_12, handler="index.handler", code=lambda_.Code.from_inline("x")
+    )
+    two = lambda_.Function(
+        stack, "Two", runtime=lambda_.Runtime.PYTHON_3_12, handler="index.handler", code=lambda_.Code.from_inline("x")
+    )
+    api = build(stack, strategy, throttle, **kwargs)
+    api.enrol_feature("orders", commands=one, queries=one)
+    api.enrol_feature("billing", commands=two, queries=two)
+    return api
+
+
+def _permissions(stack):
+    return Template.from_stack(stack).find_resources("AWS::Lambda::Permission")
+
+
+def _template_for(mode_kwargs, strategy_factory, throttle):
+    app = App()
+    stack = Stack(app, "TestStack", env=Environment(account="111111111111", region="eu-west-1"))
+    _two_features(stack, strategy_factory(), throttle, **mode_kwargs)
+    return Template.from_stack(stack).to_json()
+
+
+def test_the_default_permissions_are_two_per_route_with_pinned_ids(stack, strategy, throttle):
+    _two_features(stack, strategy, throttle)
+    found = _permissions(stack)
+    assert sorted(found) == sorted(DEFAULT_PERMISSION_IDS)
+    assert {r["Properties"]["Action"] for r in found.values()} == {"lambda:InvokeFunction"}
+    assert {r["Properties"]["Principal"] for r in found.values()} == {"apigateway.amazonaws.com"}
+
+
+def test_explicit_per_route_renders_the_same_template_as_the_default(throttle, spec):
+    default = _template_for({}, lambda: StubAuthorization(spec), throttle)
+    explicit = _template_for({"invoke_permissions": "per_route"}, lambda: StubAuthorization(spec), throttle)
+    assert explicit == default
+
+
+# Requirement: One permission per function on request
+def test_one_function_serving_both_sides_of_two_features_gets_one_permission(stack, strategy, throttle, fn):
+    api = build(stack, strategy, throttle, invoke_permissions="per_function")
+    api.enrol_feature("orders", commands=fn, queries=fn)
+    api.enrol_feature("billing", commands=fn, queries=fn)
+    found = list(_permissions(stack).values())
+    assert len(found) == 1
+    props = found[0]["Properties"]
+    assert props["Action"] == "lambda:InvokeFunction"
+    assert props["Principal"] == "apigateway.amazonaws.com"
+    assert props["FunctionName"]["Fn::GetAtt"][0].startswith("Handler")
+    parts = props["SourceArn"]["Fn::Join"][1]
+    assert parts[-1] == "/*/*/*"
+    assert parts[-2]["Ref"].startswith("RestApi")
+    assert parts[2] == ":execute-api:eu-west-1:111111111111:"
+
+
+def test_distinct_functions_each_get_their_own_permission(stack, strategy, throttle):
+    _two_features(stack, strategy, throttle, invoke_permissions="per_function")
+    names = [r["Properties"]["FunctionName"]["Fn::GetAtt"][0] for r in _permissions(stack).values()]
+    assert len(names) == 2 and len(set(names)) == 2
+
+
+def test_nothing_but_permissions_differs_between_the_modes(throttle, spec):
+    default = _template_for({}, lambda: StubAuthorization(spec), throttle)["Resources"]
+    collapsed = _template_for({"invoke_permissions": "per_function"}, lambda: StubAuthorization(spec), throttle)["Resources"]
+
+    def others(resources):
+        return {k: v for k, v in resources.items() if v["Type"] != "AWS::Lambda::Permission"}
+
+    assert others(collapsed) == others(default)
+    assert len(default) - len(others(default)) == 8
+    assert len(collapsed) - len(others(collapsed)) == 2
+
+
+def test_the_per_function_permission_is_scoped_to_the_api_account_and_region(stack, strategy, throttle, fn):
+    api = build(stack, strategy, throttle, invoke_permissions="per_function")
+    api.enrol_feature("orders", commands=fn)
+    rendered = str(next(iter(_permissions(stack).values()))["Properties"]["SourceArn"])
+    assert "111111111111" in rendered and "eu-west-1" in rendered and "execute-api:*" not in rendered
+    assert "test-invoke-stage" not in rendered
+
+
+def test_a_function_enrolled_after_another_keeps_one_permission_each_across_calls(stack, strategy, throttle, fn):
+    api = build(stack, strategy, throttle, invoke_permissions="per_function")
+    api.enrol_feature("orders", commands=fn)
+    api.enrol_feature("billing", queries=fn)
+    assert len(_permissions(stack)) == 1
+
+
+# Requirement: The mode is validated
+@pytest.mark.parametrize("value", ["per-function", "", None, True, "PER_ROUTE", 1])
+def test_an_unknown_invoke_permissions_value_is_refused_and_names_the_choices(stack, strategy, throttle, value):
+    with pytest.raises(ValueError, match="invoke_permissions.*per_route.*per_function"):
+        build(stack, strategy, throttle, invoke_permissions=value)
+
+
+# Requirement: A function the integration cannot grant gets no statement
+@pytest.mark.parametrize("mode", ["per_route", "per_function"])
+def test_an_imported_function_gets_no_permission_in_either_mode(stack, strategy, throttle, mode):
+    imported = lambda_.Function.from_function_arn(
+        stack, "Imported", "arn:aws:lambda:eu-west-1:999999999999:function:elsewhere"
+    )
+    build(stack, strategy, throttle, invoke_permissions=mode).enrol_feature("orders", commands=imported)
+    Template.from_stack(stack).resource_count_is("AWS::Lambda::Permission", 0)
 
 
 # Requirement: Logical ids are stable
