@@ -23,8 +23,32 @@ Names, aliases and accounts are always parameters; the construct has no product 
 | Key usage | `GENERATE_VERIFY_MAC` for HMAC, `SIGN_VERIFY` otherwise. |
 | Key policy | The CDK default: the account root delegates to IAM. Grants attach identity policies only and never edit the key policy, so they work for principals of the key's own account. A cross account grantee needs its own key policy statement. |
 | Removal | `RETAIN` by default. Deleting a signing key invalidates every token it signed; `removal_policy=RemovalPolicy.DESTROY` is an explicit opt in. |
-| Deletion window | `pending_window_days` defaults to 30 (the KMS maximum); 7 to 30 accepted. |
-| Automatic rotation | Not enabled: KMS does not rotate HMAC or asymmetric keys. |
+| Deletion window | `pending_window_days` defaults to 30 (the KMS maximum); 7 to 30 accepted; `None` omits `PendingWindowInDays`. |
+| Automatic rotation | `enable_key_rotation` defaults to `False` (KMS does not rotate HMAC or asymmetric keys); `None` omits `EnableKeyRotation`. |
+| Public key | `grant_verify(role, include_public_key=False)` grants `kms:Verify` without `kms:GetPublicKey`. The default is `True`. No effect on an HMAC key (`kms:VerifyMac` only). |
+
+## Adopting a key that is already deployed
+
+A new logical id on a KMS key is a replacement: the old key is retained, an empty one is created and everything signed
+by the old key stops verifying. To take over a deployed key, reproduce its template exactly:
+
+```python
+SplitKey(
+    self, "AccessTokenMacKey", spec=SplitKeySpec.HMAC_256, alias="alias/acme/token-mac",
+    description="Access token MAC key",
+    logical_id="AccessTokenMacKey2FDD4E35",           # the deployed key resource id
+    alias_logical_id="AccessTokenMacKeyAliasC9328771",  # the deployed alias resource id
+    enable_key_rotation=None,   # the deployed template has no EnableKeyRotation
+    pending_window_days=None,   # nor PendingWindowInDays
+)
+```
+
+- `logical_id` and `alias_logical_id` must be non-empty strings of letters and digits, or synth raises `ValueError`.
+  `alias_logical_id` needs an `alias`. Without them the ids are those of 2.3.0 (the key is a child named `Key`).
+- **Uniqueness is yours.** The construct sees only its own subtree, so it cannot detect two resources in one stack
+  with the same logical id. Check the deployed ids against your other resources.
+- Every argument defaults to the 2.3.0 behaviour, so a template synthesised without them does not change.
+- Compare `cdk diff` against the deployed stack before deploying; a key resource must show no replacement.
 
 ## Rotation (manual, not automated here)
 
