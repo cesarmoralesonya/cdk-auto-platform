@@ -77,7 +77,7 @@ def test_duplicate_group_names_and_routes_are_refused():
     a = group(name="a", public=True, routes=("GET /x",))
     with pytest.raises(ValueError, match="duplicate group name"):
         AuthSpec(groups=(a, group(name="a", public=True, routes=("GET /y",))))
-    with pytest.raises(ValueError, match="more than one group"):
+    with pytest.raises(ValueError, match="can match the same request"):
         AuthSpec(groups=(a, group(name="b", public=True, routes=("GET /x",))))
 
 
@@ -251,3 +251,39 @@ def test_combinations_are_unique_and_named():
     names = [g.name for g in groups]
     assert len(set(names)) == len(names) == 7
     AuthSpec(groups=tuple(RouteGroup(**{**g.__dict__, "routes": (f"GET /{i}",)}) for i, g in enumerate(groups)))
+
+
+@pytest.mark.parametrize(
+    "a,b",
+    [
+        ("ANY /*", "GET /me"),
+        ("GET /x", "ANY /x"),
+        ("GET /items/{id}", "GET /items/7"),
+        ("GET /items/*", "GET /items"),
+        ("GET /a/*", "GET /a/b/{c}"),
+        ("GET /{a}/x", "GET /y/{b}"),
+    ],
+)
+def test_overlapping_routes_across_groups_are_refused(a, b):
+    with pytest.raises(ValueError, match="can match the same request"):
+        AuthSpec(groups=(group(name="a", public=True, routes=(a,)), group(name="b", public=True, routes=(b,))))
+    with pytest.raises(ValueError, match="can match the same request"):
+        AuthSpec(groups=(group(name="b", public=True, routes=(b,)), group(name="a", public=True, routes=(a,))))
+
+
+@pytest.mark.parametrize("a,b", [("GET /x", "POST /x"), ("GET /a/*", "GET /b/*"), ("GET /items/{id}", "GET /items/7/x"), ("GET /x", "GET /xy")])
+def test_disjoint_routes_across_groups_are_accepted(a, b):
+    AuthSpec(groups=(group(name="a", public=True, routes=(a,)), group(name="b", public=True, routes=(b,))))
+
+
+@pytest.mark.parametrize("bad", [0, False, [], object()])
+def test_a_falsy_or_foreign_user_pool_is_refused(bad):
+    with pytest.raises(ValueError, match="A3"):
+        group(mechanisms=(COG,), user_pool=bad)
+
+
+def test_an_object_with_a_user_pool_id_is_accepted():
+    class Pool:
+        user_pool_id = "p-1"
+
+    group(mechanisms=(COG,), user_pool=Pool())

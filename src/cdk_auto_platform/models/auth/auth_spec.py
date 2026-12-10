@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Sequence
 
-from cdk_auto_platform.models.auth.route_group import RouteGroup
+from cdk_auto_platform.models.auth.route_group import RouteGroup, routes_overlap
 
 
 @dataclass(frozen=True)
@@ -20,12 +20,7 @@ class AuthSpec:
         dupes = sorted({n for n in names if names.count(n) > 1})
         if dupes:
             raise ValueError(f"A1: duplicate group name {dupes}")
-        seen = {}
-        for g in groups:
-            for r in g.routes:
-                if r in seen:
-                    raise ValueError(f"A1: route {r!r} is in more than one group ({seen[r]!r} and {g.name!r}); one authenticator per route")
-                seen[r] = g.name
+        _refuse_overlaps(groups)
         object.__setattr__(self, "groups", groups)
 
     def group_for(self, method: str, path: str) -> RouteGroup:
@@ -37,3 +32,14 @@ class AuthSpec:
 
     def check_route(self, method: str, path: str) -> None:
         self.group_for(method, path)
+
+
+def _refuse_overlaps(groups):
+    pairs = ((g, o) for i, g in enumerate(groups) for o in groups[i + 1 :])
+    for g, other in pairs:
+        clash = next(((r, o) for r in g.routes for o in other.routes if routes_overlap(r, o)), None)
+        if clash:
+            raise ValueError(
+                f"A1: routes {clash[0]!r} ({g.name!r}) and {clash[1]!r} ({other.name!r}) can match the same request; "
+                "one authenticator per route, so make the patterns disjoint"
+            )
