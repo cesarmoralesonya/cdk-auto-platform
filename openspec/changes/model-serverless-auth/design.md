@@ -48,4 +48,8 @@ None that change what is built.
 
 ## Log
 
-Empty until the work starts; each task writes what it taught that this design did not say.
+- 3.2: the change adds no resource and the library has no `cdk synth` fixture it touches, so there is no template to diff; the full test suite, which includes the existing snapshots, passes unchanged.
+- 3.3: no IAM grant is added, so there are no simulation commands to write.
+- Public groups are not required to declare a throttle: the spec only says a throttle is allowed. Requiring it would be a new rule for the owner to decide.
+- Duplicate route strings across groups and duplicate group names are refused as part of A1, since two groups on one route would mean two authenticators.
+- Open fail mode carries `open_bound_seconds`, a positive integer, as the bound; the spec did not fix its unit.
