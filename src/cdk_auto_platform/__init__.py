@@ -4,7 +4,7 @@ cdk_auto_platform - AWS CDK Platform Extension
 This CDK extension provides a platform for building CDK applications.
 """
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 __author__ = "Cesar Morales"
 __email__ = "me@cesarmoralesonya.es"
 
