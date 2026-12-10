@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from aws_cdk import App, Stack
@@ -14,7 +15,7 @@ from cdk_auto_platform.models.limits.serverless_limits import (
     identity_cost_per_month,
     request_cost_per_million,
 )
-from cdk_auto_platform.packages.serverless_limits.report import report_serverless_limits
+from cdk_auto_platform.packages.serverless_limits.report import build_report, report_serverless_limits
 
 READ_ON = max(c.read_on for c in SERVERLESS_LIMIT_CONSTANTS)
 
@@ -164,3 +165,24 @@ def test_template_is_equal_with_and_without_the_report():
     stack = make_stack()
     report_serverless_limits(stack, today=READ_ON + timedelta(days=400))
     assert Template.from_stack(stack).to_json() == plain
+
+
+def test_every_constant_is_named_in_the_doc():
+    doc = (Path(__file__).parents[2] / "docs" / "serverless-limits.md").read_text()
+    missing = [c.name for c in SERVERLESS_LIMIT_CONSTANTS if f"`{c.name}`" not in doc]
+    assert missing == []
+
+
+def test_carried_constants_are_unverified_and_named_in_the_report():
+    carried = sorted(c.name for c in SERVERLESS_LIMIT_CONSTANTS if not c.verified)
+    assert len(carried) == 6
+    text = build_report(ServerlessAssumptions())
+    assert all(name in text for name in carried)
+    assert "authorizer cache at most 3,600 s (carried over, not re-read)" in text
+    assert "(assumed: no load balancer, one task serves the load, to be measured) (carried over, not re-read)" in text
+
+
+def test_the_read_label_is_the_oldest_verified_date_not_the_newest():
+    from cdk_auto_platform.packages.serverless_limits import report as module
+
+    assert f"re-read {min(c.read_on for c in SERVERLESS_LIMIT_CONSTANTS if c.verified).isoformat()}" in module._read_label()

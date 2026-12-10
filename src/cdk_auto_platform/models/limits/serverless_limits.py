@@ -42,6 +42,11 @@ class LimitConstant:
     read_on: date
     note: str = ""
 
+    @property
+    def verified(self) -> bool:
+        """False when the value was carried over and not re-read on `read_on`; the note says why."""
+        return not self.note
+
     def __post_init__(self) -> None:
         if not self.name or not self.name.strip():
             raise ValueError("a limit constant needs a name")
