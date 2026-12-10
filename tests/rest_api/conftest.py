@@ -35,8 +35,8 @@ def _protected(name: str, *routes: str) -> RouteGroup:
 def spec() -> AuthSpec:
     return AuthSpec(
         groups=(
-            _protected("people", "ANY /orders/*", "ANY /billing/*"),
-            RouteGroup(name="open", routes=("ANY /catalog/*", "GET /legacy"), public=True),
+            _protected("people", "ANY /orders/*", "ANY /billing/*", "POST /catalog/*"),
+            RouteGroup(name="open", routes=("GET /catalog/*", "GET /legacy"), public=True),
         )
     )
 

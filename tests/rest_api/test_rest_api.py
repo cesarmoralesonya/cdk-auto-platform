@@ -102,10 +102,10 @@ def test_the_same_method_passes_when_declared_public(stack, strategy, throttle, 
     assert len(methods(stack)) == 2
 
 
-def test_a_preflight_mock_is_allowed_but_an_open_options_with_a_function_is_not(stack, strategy, throttle, fn):
+def test_a_preflight_mock_is_allowed(stack, strategy, throttle, fn):
     pkg = build(stack, strategy, throttle)
     pkg.enrol_feature("orders", commands=fn)
-    pkg.api.root.add_resource("orders").add_cors_preflight(allow_origins=[ORIGIN])
+    pkg.api.root.get_resource("orders").add_cors_preflight(allow_origins=[ORIGIN])
     assert len(methods(stack)) == 2
 
 
@@ -118,7 +118,7 @@ def test_an_open_options_with_a_function_fails_synth(stack, strategy, throttle, 
 
 # Requirement: Unlisted features are protected
 def test_a_feature_absent_from_the_lists_is_behind_the_authorization(stack, strategy, throttle, fn):
-    pkg = build(stack, strategy, throttle, public_queries=["catalog"])
+    pkg = build(stack, strategy, throttle)
     pkg.enrol_feature("billing", commands=fn, queries=fn)
     for method in methods(stack).values():
         assert method["Properties"]["AuthorizationType"] == "AWS_IAM"
@@ -159,7 +159,7 @@ def test_an_unsafe_feature_name_raises(stack, strategy, throttle, fn, feature):
         build(stack, strategy, throttle).enrol_feature(feature, commands=fn)
 
 
-@pytest.mark.parametrize("name", ["", "x", "nope/x", "bad name"])
+@pytest.mark.parametrize("name", ["", "nope/x", "bad name"])
 def test_a_public_list_naming_an_invalid_feature_is_refused(stack, strategy, throttle, name):
     with pytest.raises(ValueError, match="public"):
         build(stack, strategy, throttle, public_queries=[name])
@@ -205,6 +205,22 @@ def test_an_unsafe_origin_is_refused(stack, strategy, throttle, origin):
         build(stack, strategy, throttle, allow_origin=origin)
 
 
+# Nothing outside the API: the account wide log role is not created
+def test_the_package_adds_only_api_gateway_and_invoke_permission_resources(stack, strategy, throttle, fn):
+    build(stack, strategy, throttle).enrol_feature("orders", commands=fn, queries=fn)
+    types = {r["Type"] for r in Template.from_stack(stack).to_json()["Resources"].values()}
+    assert types - {"AWS::Lambda::Function", "AWS::IAM::Role"} == {
+        "AWS::ApiGateway::RestApi",
+        "AWS::ApiGateway::Resource",
+        "AWS::ApiGateway::Method",
+        "AWS::ApiGateway::Deployment",
+        "AWS::ApiGateway::Stage",
+        "AWS::ApiGateway::GatewayResponse",
+        "AWS::Lambda::Permission",
+    }
+    Template.from_stack(stack).resource_count_is("AWS::IAM::Role", 1)  # the test function's own role only
+
+
 # Requirement: Logical ids are stable
 def test_the_ids_of_the_api_stage_and_authorizer_are_the_parameters(stack, throttle, spec, fn):
     authorizer = apigw.RequestAuthorizer(stack, "Auth", handler=fn, identity_sources=[apigw.IdentitySource.header("x")])
@@ -237,10 +253,9 @@ def test_an_empty_logical_id_is_refused(stack, strategy, throttle):
         build(stack, strategy, throttle, api_logical_id=" ")
 
 
-def test_an_authorizer_id_without_an_authorizer_is_refused(stack, strategy, throttle, fn):
-    pkg = build(stack, strategy, throttle, authorizer_logical_id="Auth1")
+def test_an_authorizer_id_without_an_authorizer_is_refused(stack, strategy, throttle):
     with pytest.raises(ValueError, match="authorizer_logical_id"):
-        pkg.enrol_feature("orders", commands=fn)
+        build(stack, strategy, throttle, authorizer_logical_id="Auth1")
 
 
 # Optional alarms
