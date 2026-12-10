@@ -19,15 +19,34 @@ def _key(fn: lambda_.IFunction) -> str:
 
 
 def _timeout(fn: lambda_.IFunction, key: str, timeouts: Mapping[str, Duration]) -> Duration:
+    timeout = getattr(fn, "timeout", None)
+    if key in timeouts and timeout is not None:
+        raise ValueError(f"Function '{key}' exposes its own timeout; remove it from timeouts so the alarm uses the real one.")
     if key in timeouts:
         return timeouts[key]
-    timeout = getattr(fn, "timeout", None)
     if timeout is None:
         raise ValueError(
             f"Function '{key}' does not expose its timeout (an imported function, or one left on the default). "
             f"Pass timeouts={{'{key}': Duration.seconds(...)}} so the duration alarm has a threshold."
         )
     return timeout
+
+
+def _validate(functions, keys, timeouts, duration_ratio, errors_threshold, throttles_threshold, evaluation_periods) -> None:
+    if not functions:
+        raise ValueError("LambdaObservability received an empty list: there is nothing to monitor. Pass the functions.")
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    if dupes:
+        raise ValueError(f"Duplicate function names: {dupes}. Each function must be listed once with its own name.")
+    if not 0 < duration_ratio <= 1:
+        raise ValueError(f"duration_ratio must be greater than 0 and at most 1, got {duration_ratio}.")
+    if errors_threshold <= 0 or throttles_threshold <= 0:
+        raise ValueError("errors_threshold and throttles_threshold must be greater than 0.")
+    if evaluation_periods < 1:
+        raise ValueError("evaluation_periods must be at least 1.")
+    unknown = sorted(set(timeouts) - set(keys))
+    if unknown:
+        raise ValueError(f"timeouts names functions that are not listed: {unknown}. Check the spelling against the function names.")
 
 
 class LambdaObservability(Construct):
@@ -55,20 +74,9 @@ class LambdaObservability(Construct):
         dashboard_name: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
-        if not functions:
-            raise ValueError("LambdaObservability received an empty list: there is nothing to monitor. Pass the functions.")
         keys = [_key(f) for f in functions]
-        dupes = sorted({k for k in keys if keys.count(k) > 1})
-        if dupes:
-            raise ValueError(f"Duplicate function names: {dupes}. Each function must be listed once with its own name.")
-        if not 0 < duration_ratio <= 1:
-            raise ValueError(f"duration_ratio must be greater than 0 and at most 1, got {duration_ratio}.")
-        if errors_threshold <= 0 or throttles_threshold <= 0:
-            raise ValueError("errors_threshold and throttles_threshold must be greater than 0.")
-        if evaluation_periods < 1:
-            raise ValueError("evaluation_periods must be at least 1.")
-
         timeouts = timeouts or {}
+        _validate(functions, keys, timeouts, duration_ratio, errors_threshold, throttles_threshold, evaluation_periods)
         self.alarms: dict[str, list[cloudwatch.Alarm]] = {}
         widgets = []
         for fn, key in zip(functions, keys):

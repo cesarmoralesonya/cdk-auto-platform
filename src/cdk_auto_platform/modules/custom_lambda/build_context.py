@@ -65,24 +65,34 @@ def lambda_context_exclusions(dockerfile: PathLike, root: PathLike) -> list[str]
     return _exclusions(root_path, needed)
 
 
+_BIND_FROM_CONTEXT = re.compile(r"--mount=(?=[^\s]*type=bind)(?![^\s]*\bfrom=)")
+
+
 def _context_sources(text: str) -> Iterable[str]:
     for instruction, arguments in _instructions(text):
+        if instruction == "RUN" and _BIND_FROM_CONTEXT.search(arguments):
+            yield "."  # a bind mount can read any path of the context, so the whole context is needed
+            continue
         if instruction not in ("COPY", "ADD"):
             continue
-        tokens = _tokens(arguments)
-        from_stage = False
-        positional: list[str] = []
-        for token in tokens:
-            if not positional and token.startswith("--"):
-                from_stage = from_stage or token.lower().startswith("--from")
-            else:
-                positional.append(token)
-        if from_stage or len(positional) < 2:
+        yield from _copy_sources(arguments)
+
+
+def _copy_sources(arguments: str) -> Iterable[str]:
+    tokens = _tokens(arguments)
+    from_stage = False
+    positional: list[str] = []
+    for token in tokens:
+        if not positional and token.startswith("--"):
+            from_stage = from_stage or token.lower().startswith("--from")
+        else:
+            positional.append(token)
+    if from_stage or len(positional) < 2:
+        return
+    for source in positional[:-1]:
+        if source.startswith("<<") or _URL.match(source):
             continue
-        for source in positional[:-1]:
-            if source.startswith("<<") or _URL.match(source):
-                continue
-            yield source
+        yield source
 
 
 def _logical_lines(text: str) -> Iterable[str]:
