@@ -63,3 +63,5 @@
   change set that context. A consumer whose gate reads `cdk synth` output has it on by default.
 - 2026-12-11: the path metadata is written when the resource is constructed, so the rewrite happens in `SplitKey.__init__`
   and needs no aspect.
+
+- 2026-12-11, closing: Released in 2.5.0 (tag 2.5.0, PyPI lists 2.5.0, read 2026-12-11). Tasks 4.1 and 4.2 ticked and the change archived; the earlier notes that the release was left to the owner are history, the release has happened.

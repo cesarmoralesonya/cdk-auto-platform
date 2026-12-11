@@ -19,5 +19,5 @@
 
 ## 4. Release
 
-- [ ] 4.1 Minor release by the workflow; verify the version appears on PyPI and the README roadmap is ticked
-- [ ] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive
+- [x] 4.1 Minor release by the workflow; verify the version appears on PyPI (the README has no roadmap section, so there is nothing to tick there)
+- [x] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive

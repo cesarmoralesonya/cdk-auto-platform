@@ -31,7 +31,7 @@ Missing data is treated as not breaching, so a function that is simply not invok
 
 ## Reproducing a deployed set of alarms
 
-Three options let the construct reproduce alarms that already exist, so adopting it changes nothing in a deployed
+Three options, introduced in 2.5.0, let the construct reproduce alarms that already exist, so adopting it changes nothing in a deployed
 account. Each default keeps the output of 2.4.0: a test asserts that the template built without the options equals the
 2.4.0 template byte for byte.
 
@@ -79,15 +79,15 @@ names that are deployed, and compare the `AWS::CloudWatch::Alarm` resources in t
 
 ## Matching a product's own output
 
-Three more options let the construct reproduce the output of a product that already deploys its own alarms. Each
-default keeps the output of 2.5.0: a test asserts that the template built without them, and with each at its default
+Three more options, all introduced in 2.6.0 (the three above were introduced in 2.5.0), let the construct reproduce the
+output of a product that already deploys its own alarms. Each default keeps the output of 2.5.0: a test asserts that the template built without them, and with each at its default
 value, equals the 2.4.0 template byte for byte.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `alarm_description` | none (the library text `{kind} for the Lambda function {function name}`) | A function taking the function name and the kind, in that order like `alarm_name`, and returning the description. It must be a string that is not blank and has at most 1024 characters (CloudWatch `PutMetricAlarm`, `AlarmDescription`, read 2026-12-11). A value that is not callable raises. Descriptions may repeat. Every description is resolved before any alarm is created. |
-| `dashboard` | `True` | `True` creates the dashboard with the construct id `Dashboard`, as before. `dashboard=False` creates no dashboard, `obs.dashboard` is `None`, `dashboard_name` is refused with it and the id `Dashboard` is free for an alarm. Use it when the product keeps its own dashboard (an API widget, p99 Duration) in its own code; the library offers no widgets builder. A value that is not a boolean raises. |
-| `no_alarms_reason` | none | The one explicit way to create no alarms. A literal text, not blank, on one line with no control character (a newline could forge a second synth line), of at most 200 characters (a library choice: one sentence that fits a synth line). Every function is still validated, `alarms` maps each function name to an empty list, and the reason is printed as a warning in the synth output (`[Warning at /Stack/Obs] ...`), kept in the construct metadata `cdk-auto-platform:no-alarms-reason` and exposed as `obs.no_alarms_reason`. It cannot be combined with `alarm_kinds`, `alarm_ids`, `alarm_name`, `alarm_description` or `alarm_topic`; an empty `alarm_kinds` keeps raising and its message names this option. It may be combined with `dashboard=False`, in which case the construct creates nothing and only records the declaration. |
+| `alarm_description` (since 2.6.0) | none (the library text `{kind} for the Lambda function {function name}`) | A function taking the function name and the kind, in that order like `alarm_name`, and returning the description. It must be a string that is not blank and has at most 1024 characters (CloudWatch `PutMetricAlarm`, `AlarmDescription`, read 2026-12-11). A value that is not callable raises. Descriptions may repeat. Every description is resolved before any alarm is created. |
+| `dashboard` (since 2.6.0) | `True` | `True` creates the dashboard with the construct id `Dashboard`, as before. `dashboard=False` creates no dashboard, `obs.dashboard` is `None`, `dashboard_name` is refused with it and the id `Dashboard` is free for an alarm. Use it when the product keeps its own dashboard (an API widget, p99 Duration) in its own code; the library offers no widgets builder. A value that is not a boolean raises. |
+| `no_alarms_reason` (since 2.6.0) | none | The one explicit way to create no alarms. A literal text, not blank, on one line with no control character (a newline could forge a second synth line), of at most 200 characters (a library choice: one sentence that fits a synth line). Every function is still validated, `alarms` maps each function name to an empty list, and the reason is printed as a warning in the synth output (`[Warning at /Stack/Obs] ...`), kept in the construct metadata `cdk-auto-platform:no-alarms-reason` and exposed as `obs.no_alarms_reason`. It cannot be combined with `alarm_kinds`, `alarm_ids`, `alarm_name`, `alarm_description` or `alarm_topic`; an empty `alarm_kinds` keeps raising and its message names this option. It may be combined with `dashboard=False`, in which case the construct creates nothing and only records the declaration. |
 
 ```python
 LambdaObservability(
@@ -103,6 +103,16 @@ LambdaObservability(
 # An environment with zero alarms by design:
 LambdaObservability(self, "Default", functions=imported_functions, no_alarms_reason="dev: zero alarms, cost decision", dashboard=False)
 ```
+
+### Numeric options with `no_alarms_reason`
+
+Introduced in 2.6.0 with the option, and still the behaviour today: `errors_threshold`, `throttles_threshold`,
+`duration_ratio`, `evaluation_periods` and `timeouts` are accepted when `no_alarms_reason` is given, but no alarm is
+built from them, so their values change nothing in the template. They are not refused, unlike `alarm_kinds`,
+`alarm_ids`, `alarm_name`, `alarm_description` and `alarm_topic`. They are still validated, so an invalid value raises
+as it does without the reason: a threshold of 0 or less, a `duration_ratio` outside 0 to 1, `evaluation_periods` below 1,
+`timeouts` naming a function that is not listed, and `timeouts` for a function that exposes its own timeout. Whether
+they should be refused with the reason is an open decision of the owner; this section records what the code does now.
 
 The warning fails `cdk synth --strict`. Only a stack that passes the reason is affected, and a reason can be copied from
 dev to prod: the library cannot judge that, so the reason is reviewed in the pull request and printed on every synth.

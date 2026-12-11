@@ -45,9 +45,9 @@ is retried.
 | `display_name` | none | The topic `DisplayName`, for example `iam domain events`. A non blank string; left out of the template when not given. |
 | `tls_only_policies` | true | `False` removes the deny statements for plain HTTP: the topic policy and the dead letter queue policy disappear and the consumer queue policy keeps only the SNS allow statement. Migration aid, see below. |
 | `sqs_managed_encryption` | true | `False` leaves a queue without a key unencrypted and omits `SqsManagedSseEnabled`. A KMS key, when given, still encrypts. Migration aid, see below. |
-| `construct_path` | `"nested"` | `"hand_built"` reports every resource the construct owns without the `<id>` level in `Metadata.aws:cdk:path`. Migration aid, see "Matching a hand built layout". Also accepts `DomainEventsConstructPath`. |
-| `topic_construct_id` | `Topic` | The construct id of the topic inside the construct. Needs `topic_logical_id` and `tls_only_policies=False`. |
-| `poller_grant` | `"narrow"` | What `connect` grants the function on its queue: `"narrow"` (three actions) or `"cdk_consume_messages"` (what `queue.grant_consume_messages` renders, five actions). Migration aid, see below. Also accepts `DomainEventsPollerGrant`. |
+| `construct_path` (since 2.6.0) | `"nested"` | `"hand_built"` reports every resource the construct owns without the `<id>` level in `Metadata.aws:cdk:path`. Migration aid, see "Matching a hand built layout". Also accepts `DomainEventsConstructPath`. |
+| `topic_construct_id` (since 2.6.0) | `Topic` | The construct id of the topic inside the construct. Needs `topic_logical_id` and `tls_only_policies=False`. |
+| `poller_grant` (since 2.6.0) | `"narrow"` | What `connect` grants the function on its queue: `"narrow"` (three actions) or `"cdk_consume_messages"` (what `queue.grant_consume_messages` renders, five actions). Migration aid, see below. Also accepts `DomainEventsPollerGrant`. |
 | `encryption_key` | SQS managed key | Key for every queue that has no key of its own. |
 | `dead_letter_alarm` | none (no alarm) | A `DeadLetterAlarmSpec` creates one depth alarm per dead letter queue. |
 
@@ -70,7 +70,7 @@ is retried.
 | `raw_message_delivery` | false | Delivers the message body without the SNS envelope. |
 | `max_batching_window` | none | Seconds Lambda gathers records before it invokes, 0 to 300, as `MaximumBatchingWindowInSeconds` of the mapping. An integer; out of range raises naming the field. |
 | `ids` | none | `ConsumerIds`: logical ids of the queue, dead letter queue, their queue policies, the subscription, the mapping and the alarm. |
-| `construct_ids` | none | `ConsumerConstructIds`: the construct ids of the queue (`{name}Queue`), dead letter queue (`{name}DeadLetterQueue`), subscription (`Subscription`, a child of the queue) and event source mapping (`{name}Mapping`, a child of the function). Each stated id needs its logical ids pinned in `ids`, see below. |
+| `construct_ids` (since 2.6.0) | none | `ConsumerConstructIds`: the construct ids of the queue (`{name}Queue`), dead letter queue (`{name}DeadLetterQueue`), subscription (`Subscription`, a child of the queue) and event source mapping (`{name}Mapping`, a child of the function). Each stated id needs its logical ids pinned in `ids`, see below. |
 
 `DeadLetterAlarmSpec`: `threshold` (default 1), `evaluation_periods` (default 1), `period` (default 5 minutes),
 `alarm_topic` (default none: the alarm only changes state). The metric is `ApproximateNumberOfMessagesVisible` of the
@@ -137,7 +137,7 @@ against `{name}Mapping`).
 | Option | What it does |
 |---|---|
 | `construct_path="hand_built"` | An aspect rewrites `Metadata.aws:cdk:path` of every resource under the construct, including ones added after construction (the queue `Policy` child appears on first use), so `<id>/Topic/Resource` reads `Topic/Resource`. It writes a path only where CDK already wrote one: with path metadata off the template has no `Metadata`. It changes no logical id, property or grant. |
-| `topic_construct_id`, `ConsumerSpec.construct_ids` | Real construct ids of the tree, not a metadata rewrite, because the logical id of an unpinned resource and the child path derive from them. Defaults are the 2.5.0 ids. |
+| `topic_construct_id`, `ConsumerSpec.construct_ids` (since 2.6.0) | Real construct ids of the tree, not a metadata rewrite, because the logical id of an unpinned resource and the child path derive from them. Defaults are the 2.5.0 ids. |
 
 Refusals (fail closed):
 

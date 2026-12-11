@@ -221,3 +221,5 @@ Draft. Entries are added while the build runs; each task writes what it taught t
   4.5 stays unticked until the parent session runs the independent reviewers.
 - 2026-12-11, the version is still 2.5.0 in this change; tasks 5.2 to 5.4 belong to the release workflow and the
   tx-platform pin.
+
+- 2026-12-11, housekeeping after the release: library 2.6.0 is released (tag 2.6.0, PyPI lists 2.6.0), so task 5.2 is ticked. The change stays active: it is not archived while any task is open (see tasks.md for each reason).

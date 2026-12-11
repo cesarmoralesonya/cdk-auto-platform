@@ -74,3 +74,5 @@ Not verified:
 
 Task 4.1 is not done and stays unticked: no version bump and no release in this pull request, because releases are serialised by the owner across three parallel sessions. 4.2 waits for the release, the merge and the archive. Migration step 3 (`adopt-serverless-envelope` in iden-q-tx-platform) is a separate change.
 
+
+- 2026-12-11, closing: Released in 2.5.0 (tag 2.5.0, PyPI lists 2.5.0, read 2026-12-11). Tasks 4.1 and 4.2 ticked and the change archived; the earlier notes that the release was left to the owner are history, the release has happened.

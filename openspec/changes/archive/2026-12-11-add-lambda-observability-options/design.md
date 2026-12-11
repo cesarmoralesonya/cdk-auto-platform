@@ -49,3 +49,5 @@ None.
   5. The dashboard differs in every respect (widgets, metrics, name); the proposal leaves dashboards out of scope.
   Owner decision needed: a follow up change adding a description option and a literal-name metric option (or an option to place alarms in the parent scope so logical ids match), or accept an allowlisted diff in iden-q's `Infra Diff`. Not built here: the approved spec has three requirements.
 - Verification: `pytest` 927 passed (aws-cdk-lib 2.278.0); `openspec validate add-lambda-observability-options --strict --no-interactive` valid. Corner case and security reports for 2.1 and 2.2 are under `corner-cases/` and `security/`, both PASS, not produced by the official agents.
+
+- 2026-12-11, closing: Released in 2.5.0 (tag 2.5.0, PyPI lists 2.5.0, read 2026-12-11). Tasks 4.1 and 4.2 ticked and the change archived; the earlier notes that the release was left to the owner are history, the release has happened.

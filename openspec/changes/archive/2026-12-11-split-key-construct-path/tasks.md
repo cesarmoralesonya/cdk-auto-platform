@@ -20,5 +20,5 @@
 
 ## 4. Release
 
-- [ ] 4.1 Minor release by the workflow. Not done here: the owner serialises releases and the version is not bumped in this pull request.
-- [ ] 4.2 Fill the Log; merge and archive. Not done here: it follows the release, and the pull request is not merged by this session.
+- [x] 4.1 Minor release by the workflow.
+- [x] 4.2 Fill the Log; merge and archive.

@@ -47,3 +47,5 @@ None that change what is built.
 - 2026-12-11 `sqs_managed_encryption=False` deletes `SqsManagedSseEnabled` from the template because CDK would write `false`. `ids.dead_letter_queue_policy` with `tls_only_policies=False` raises, since that policy does not exist.
 - 2026-12-11 Task 3.4: commands written in `iam-simulation.md`, not run against any account.
 - 2026-12-11 Task 4.1 left unticked on purpose: releases are serialised by the owner across three parallel sessions, so no version bump and no release here. 4.2 stays open until the owner releases, merges and archives.
+
+- 2026-12-11, closing: Released in 2.5.0 (tag 2.5.0, PyPI lists 2.5.0, read 2026-12-11). Tasks 4.1 and 4.2 ticked and the change archived; the earlier notes that the release was left to the owner are history, the release has happened.

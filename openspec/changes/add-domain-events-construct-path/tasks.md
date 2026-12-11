@@ -30,6 +30,6 @@
 ## 5. Release and adoption
 
 - [x] 5.1 Owner approves the design; verify the answers to the open questions are written in the Log
-- [ ] 5.2 One minor release, 2.6.0, shared with `add-lambda-observability-output-parity`, by the workflow; verify the version appears on PyPI
-- [ ] 5.3 Fill the Log, merge and archive; verify `openspec validate --all --strict` passes
-- [ ] 5.4 Hand over to tx-platform: pin the release, run the `Infra Diff`; verify no path, policy or resource difference remains. Step 6 (`adopt-domain-events-package`) stays unticked until that pin exists
+- [x] 5.2 One minor release, 2.6.0, shared with `add-lambda-observability-output-parity`, by the workflow; verify the version appears on PyPI (tag 2.6.0, PyPI lists 2.6.0, read 2026-12-11)
+- [ ] 5.3 (open: merged and released, but not archived while 2.5, 3.4, 4.1, 4.3 and 5.4 are open) Fill the Log, merge and archive; verify `openspec validate --all --strict` passes
+- [ ] 5.4 (open: owner step in tx-platform, not verifiable from this repository) Hand over to tx-platform: pin the release, run the `Infra Diff`; verify no path, policy or resource difference remains. Step 6 (`adopt-domain-events-package`) stays unticked until that pin exists
