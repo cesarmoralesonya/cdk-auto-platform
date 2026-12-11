@@ -1,15 +1,15 @@
 ## 1. Tests first
 
 - [ ] 1.1 Failing tests for the six requirements; verify each fails for the right reason (unexpected keyword argument, or the missing refusal), and that the default snapshot tests pass on unchanged source
-- [ ] 1.2 Record the 84 path pairs per environment from the tx-platform measurement in the Log (68 nesting rows and the 16 mapping rows); verify every nesting row is explained by dropping one segment and write what explains the mapping rows. If a nesting row is not explained, stop and return to the owner
+- [ ] 1.2 Fixture from the measured pairs in the Log (six row types, four producer domains in one stack, each with a distinct topic id); verify the library paths with the stated construct ids and `hand_built` equal the product paths, row by row
 - [ ] 1.3 Reference fixture: a hand built stack of the same topic, queues, policies, subscriptions and alarm; verify its `Metadata` paths equal the library's with `hand_built`
 
 ## 2. Implementation
 
 - [ ] 2.1 `DomainEventsConstructPath`, the `construct_path` argument and its validation (depends: 1.1); verify the unknown value scenarios pass
-- [ ] 2.2 The path aspect, rewriting only an existing path and including resources added later (depends: 2.1); verify the path scenarios and the no metadata scenario pass
+- [ ] 2.2 The path aspect, rewriting only an existing path and including resources added later (depends: 2.1); verify the path scenarios and the no metadata scenario pass; the default construct ids give the nested 2.5.0 child ids
 - [ ] 2.3 The collision validations: sibling and second instance (depends: 2.2); verify the collision scenarios pass
-- [ ] 2.4 `ConsumerSpec.mapping_construct_id` with validation (depends: 1.2); verify the mapping scenarios pass, or replace this task with the cause found in 1.2
+- [ ] 2.4 `topic_construct_id` and `ConsumerSpec.construct_ids` with the pin rules and the uniqueness checks (depends: 1.2); verify the construct id scenarios pass, including a refusal for each missing pin
 - [ ] 2.5 `poller_grant` using `queue.grant_consume_messages` for the wide value, only if the owner chooses A (depends: 1.1); verify the grant scenarios pass, including the key case with no duplicate decrypt statement
 - [ ] 2.6 Docs in `docs/domain-events.md`: each option and default, the premise of E7 and the owner's answer, the mapping caveat, the removal of the flag in the hardening pull request; verify every option is named and every number has a unit and a source
 

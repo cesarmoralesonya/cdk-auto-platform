@@ -1,7 +1,8 @@
 ## Context
 
-Evidence: the measurement of library 2.5.0 `DomainEvents` against the real `MessagingStack` in tx-platform step 6,
-reported by the parent session on 2026-12-11 (not re-measured here, and the 84 individual paths were not supplied), the
+Evidence: the measurement of library 2.5.0 `DomainEvents` against the real `MessagingStack` in tx-platform step 6, with
+the path pairs of dev (prod has the same shape and counts) relayed by the parent session on 2026-12-11 (not re-measured
+here), the
 2.5.0 source (`packages/domain_events/domain_events.py`, `models/events/consumer_spec.py`) and the pattern of
 `split-key-construct-path` (`packages/split_key/split_key.py`). This change is a draft: no code is built until the owner
 approves it.
@@ -12,7 +13,8 @@ Figures used, each with its unit, source and read date:
 | --- | --- | --- | --- |
 | Resources compared | 159 library against 159 product | tx-platform step 6 measurement, via parent session | 2026-12-11 |
 | Path metadata differences per environment | 84 = 32 queues + 16 queue policies + 16 subscriptions + 4 topics + 16 event source mappings | same | 2026-12-11 |
-| Of those, explained by nesting under `<id>` | 68 (every row except the 16 mappings) | derived: the mapping is created under the function, see decision 4 | 2026-12-11 |
+| Rows that differ by the `<id>` level and by the child construct id | 68 = 16 queues + 16 dead letter queues + 16 queue policies + 16 subscriptions + 4 topics | path pairs of the measurement, see the Log | 2026-12-11 |
+| Rows that differ by the child id under the function only | 16 mappings (function parent identical) | same | 2026-12-11 |
 | Role policies with a narrower poller grant | 16 per stack | same | 2026-12-11 |
 | Actions in the library poller grant, in the product grant | 3 actions, 5 actions | `_CONSUME_ACTIONS` in `domain_events.py`; the parent session's measurement of `Statement[1].Action` | 2026-12-11 |
 | Allowlist entries if the narrower grant is accepted | 16 per stack | the infra diff matches the exact pair (stack, logical id), per the parent session | 2026-12-11 |
@@ -61,26 +63,33 @@ construction and leave a silent path difference.
 
 ### 3. What it refuses (fail closed)
 (1) An unknown `construct_path` raises at construction. (2) With `hand_built`, a validation fails synth when a construct
-outside the `DomainEvents` already owns one of the reported paths (a sibling named `Topic`, or `<name>Queue`), naming
-the path and the two ways out (rename the sibling or use `nested`). (3) With `hand_built`, a second `hand_built`
-`DomainEvents` in the same scope fails synth naming both ids: both would report `<scope>/Topic/Resource`, and a diff
-cannot tell them apart; a sibling scan alone misses this because the paths do not exist as constructs. It does not
-refuse a combination with id pins or any other option: the option cannot change a logical id, so no combination is
-unsafe. Rejected: a warning (nothing reads a warning at synth).
+outside the `DomainEvents` already owns one of the reported paths, naming the path and the two ways out (rename the
+sibling or use `nested`). (3) With `hand_built`, two `DomainEvents` in the same scope that report the same path fail synth
+naming both ids and the path: a sibling scan alone misses this because the paths do not exist as constructs. The measured
+product has four instances in one stack (one per producer domain), so each must state a distinct `topic_construct_id`;
+with distinct ids and consumer names no path is shared and synth succeeds. Rejected: a warning (nothing reads a warning
+at synth).
 
-### 4. The event source mapping: nesting does not explain it
-`connect` creates the mapping with `function.add_event_source_mapping(f"{name}Mapping")`, so it lives under the
-function, outside `DomainEvents`. Dropping the `<id>` level cannot change its path. Its 16 differences must come from the
-construct id (the product probably adds the source through `SqsEventSource`, whose id is `SqsEventSource:` plus the
-unique id of the queue) or from the function scope. Decision: add `ConsumerSpec.mapping_construct_id`, default
-`{name}Mapping`, so the product passes the literal id it has. It is the same mechanism as the existing `ids`: the
-adopter states what is deployed. Rejected: computing `SqsEventSource:<unique id>` inside the library (the unique id
-depends on the queue's real path, which `hand_built` does not change, so the result would still differ, and it would
-copy a CDK internal); using `SqsEventSource` in `connect` (changes the mapping id, hence the path, of every existing
-consumer).
-Condition: this is built from the 16 pairs of the measurement. If the pairs show another cause (a different function
-scope, a different suffix), this decision and its requirement are replaced before the owner approves. Task 1.2 records
-the 16 pairs and the 68 nesting paths first.
+### 4. Construct ids the adopter states (the measurement forced this; the first draft assumed nesting alone)
+The pairs show that dropping the `<id>` level is not enough for any of the 68 rows: the product's child ids differ from
+the library's (`<name>-queue` against `<name>Queue`, `<name>-dlq` against `<name>DeadLetterQueue`, `<domain>-topic`
+against `Topic`, and for the subscription the topic's unique id against `Subscription`). The 16 mappings differ only by
+the child id under the function (`SqsEventSource:<unique id of the queue>` against `<name>Mapping`); their function parent
+is identical. Decision: the adopter states the construct id of each, as it already states the logical ids:
+`topic_construct_id` on `DomainEvents` and `ConsumerSpec.construct_ids` (`queue`, `dead_letter_queue`, `subscription`,
+`event_source_mapping`), each defaulting to the 2.5.0 id.
+These are real tree ids, not a metadata rewrite, because the logical id of an unpinned resource and the child path
+(`<queue>/Policy`) derive from them. Therefore a construct id changes the logical id unless that id is pinned, and the
+construct refuses to build without the pin (queue needs `ids.queue` and `ids.queue_policy`; dead letter queue needs
+`ids.dead_letter_queue` and, when its TLS policy exists, `ids.dead_letter_queue_policy`; subscription needs
+`ids.subscription`; mapping needs `ids.event_source_mapping`; topic needs `topic_logical_id` and
+`tls_only_policies=False`, because the topic policy has no pin). Fail closed: a missed pin would replace a queue and lose
+its messages.
+Rejected: computing `SqsEventSource:<unique id>` in the library (the unique id depends on the product's own queue path,
+which the library cannot know, so only a literal stated by the adopter is correct); using `SqsEventSource` in `connect`
+(changes the mapping id of every existing consumer); a metadata only rewrite of the child ids (the logical id and the
+`Policy` child would still derive from the old ids, and the reported path would lie about the tree); a free text path per
+resource (defeats the diff the option exists to make honest).
 
 ### 5. The poller grant: owner decision, two options
 | | A. `poller_grant="cdk_consume_messages"` (library option, default `narrow`) | B. Accept the narrower grant, 16 allowlist entries per stack with a reason |
@@ -115,9 +124,9 @@ release containing this change is pinned there.
 
 | # | Edge case | Handling |
 | --- | --- | --- |
-| 1 | The 16 mappings are not a nesting effect | Decision 4 |
+| 1 | The measurement first read as nesting only; the pairs show child id differences in all 84 rows | Decision 4 |
 | 2 | A sibling construct named `Topic` or `<name>Queue` in the caller's scope | Refused at synth (decision 3) |
-| 3 | Two `DomainEvents` in one scope with `hand_built` | Refused at synth (decision 3); two with the default stay fine |
+| 3 | Four `DomainEvents` in one scope with `hand_built` (the product shape) | Each states a distinct `topic_construct_id`; a shared reported path is refused at synth (decision 3); the default stays fine |
 | 4 | Resources created after construction (queue `Policy` child, user added children) | The aspect rewrites at synth (decision 2); a test adds one after construction |
 | 5 | Dead letter alarms (`<name>DeadLetterDepthAlarm`) and the topic policy of `tls_only_policies` | In the rewrite set and in the requirement; the 84 do not include them because the product has neither, so they are covered by the unit fixture only |
 | 6 | `construct_id` `Default` for the `DomainEvents` | The metadata path still holds the segment `Default`; the rewrite removes whatever id the instance has. A test covers the id `Default` |
@@ -125,7 +134,9 @@ release containing this change is pinned there.
 | 8 | Key policy statements for SNS, the queue `DependsOn`, grants to the publisher | Not resources with a path; untouched |
 | 9 | aws-cdk-lib 2.235.1 against 2.278.0: the aspect and the metadata key could differ | The suite and the fixture run on both (task 4.2) |
 | 10 | `poller_grant` with a KMS key: duplicate decrypt statement | Task 2.5 and a scenario |
-| 11 | The allowlist of the consumer is keyed by logical id, which the option leaves unchanged | No change to existing allowlist entries |
+| 11 | The allowlist of the consumer is keyed by logical id, which the options leave unchanged (pins are required) | No change to existing allowlist entries |
+| 13 | The mapping id embeds the unique id of the product's queue, an opaque 8 hex digit suffix the library cannot derive | Stated literally by the adopter; a typo shows as a path difference in the `Infra Diff`, not a resource change |
+| 14 | A stated construct id with its pin missing | Refused at construction (decision 4) |
 | 12 | Two actions not needed by the poller, only inferred | Task 4.4 reads the managed policy; until then it is flagged as unverified |
 
 ## Threat model
@@ -150,20 +161,39 @@ request of its own removes the flag and accepts the visible 16 line narrowing.
 
 ## Risks and trade-offs
 
-Each option widens the surface the library keeps. Three small ones are added. The riskiest is the premise of decision 4,
-which rests on a diagnosis, not on the 16 pairs; the design is explicit that it is replaced if the pairs disagree.
+Each option widens the surface the library keeps. Three small ones are added. The riskiest is the number of construct ids
+the adopter must state (five kinds per consumer, 16 consumers per stack); the pins rule keeps that safe, and the
+adopter's pull request generates them from its existing id table.
 
 ## Open questions for the owner
 
 1. Poller grant: A (`poller_grant="cdk_consume_messages"`, recommended, zero diff, reopens E7) or B (16 allowlist entries per stack, narrower grant).
-2. Mirror `SplitKey` exactly with an aspect that rewrites the path of every resource, including later ones (recommended).
-3. Accept that the 16 mappings need `ConsumerSpec.mapping_construct_id` and that the design is replaced if the 16 pairs show another cause.
+2. Rewrite the `<id>` level with an aspect that reaches every resource, including later ones (recommended).
+3. The measurement shows all 84 rows need stated construct ids, not only the 16 mappings: accept `topic_construct_id` and `ConsumerSpec.construct_ids`, each refused without its logical id pin (recommended).
 4. Ship both changes in one release, 2.6.0 (recommended).
-5. Refuse two `hand_built` `DomainEvents` in the same scope (recommended) or allow it.
+5. Refuse two `hand_built` `DomainEvents` in one scope that report the same path (recommended) or allow it.
 
 ## Log
 
 Draft. Entries are added while the build runs; each task writes what it taught that this design did not say.
+
+- 2026-12-11, measurement received (dev; prod identical, paths relative to `<messaging stack>/<domain events stack>/`):
+  the first draft of this change assumed nesting only, which the pairs disprove. One example per type, same pattern in
+  every row of the group:
+
+  | Type (count) | Product path | Library 2.5.0 path |
+  | --- | --- | --- |
+  | Queue (16) | `communications-auth-consumes-iam-queue/Resource` | `iam-events/communications-auth-consumes-iamQueue/Resource` |
+  | Dead letter queue (16) | `communications-auth-consumes-iam-dlq/Resource` | `iam-events/communications-auth-consumes-iamDeadLetterQueue/Resource` |
+  | Queue policy (16) | `communications-auth-consumes-iam-queue/Policy/Resource` | `iam-events/communications-auth-consumes-iamQueue/Policy/Resource` |
+  | Subscription (16) | `communications-auth-consumes-iam-queue/<topic unique id>/Resource` | `iam-events/communications-auth-consumes-iamQueue/Subscription/Resource` |
+  | Topic (4) | `estate-topic/Resource` | `estate-events/Topic/Resource` |
+  | Mapping (16) | `<function id>/SqsEventSource:<queue unique id>/Resource` | `<function id>/communications-auth-consumes-iamMapping/Resource` |
+
+  Logical ids are pinned and equal on both sides. The function parent of every mapping is identical. In the measurement
+  the library instance of a producer domain `D` is created with construct id `{D}-events` and the consumer name is
+  `{consumer domain}-{feature}-consumes-{D}`. The full lists stay in the tx-platform step 6 measurement; the fixture of
+  task 1.2 reproduces the six rows above and one more consumer per producer domain.
 
 - 2026-12-11, drafting: reading `connect` showed the mapping is created under the function, so 16 of the 84 differences
   cannot come from nesting (decision 4). Reading `_subscribe` showed the queue `Policy` child is created lazily by

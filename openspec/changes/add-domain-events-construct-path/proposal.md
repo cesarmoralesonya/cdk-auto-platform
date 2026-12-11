@@ -7,9 +7,16 @@ product's infra diff gate has an empty allowlist, so each needs a decision (E6 o
 product's output; hardening is a separate step).
 
 (a) 84 `Metadata.aws:cdk:path` differences per environment: 32 queues, 16 queue policies, 16 subscriptions, 4 topics and
-16 event source mappings. A hand built stack reports `<stack>/<child>/...`; `DomainEvents` nests every resource under
-its own construct, so it reports `<stack>/<id>/<child>/...`. `DomainEvents` has no `construct_path` option; `SplitKey`
-got `SplitKeyConstructPath` in 2.5.0 for the same reason.
+16 event source mappings. The pairs measured on 2026-12-11 (see the design) show two causes, not one:
+
+- 68 resources (every row except the mappings) differ by the `<id>` level that `DomainEvents` adds **and** by the child
+  construct ids the library chooses: `<name>Queue` against the product's `<name>-queue`, `<name>DeadLetterQueue` against
+  `<name>-dlq`, `Topic` against `<domain>-topic`, and `Subscription` against the topic's unique id. Dropping the level
+  alone would not make one of them equal.
+- 16 mappings differ only by the child id under the function: `{name}Mapping` from `connect` against
+  `SqsEventSource:<unique id of the queue>` from the CDK helper. The function parent is identical.
+
+`DomainEvents` has no option for either; `SplitKey` got `SplitKeyConstructPath` in 2.5.0 for the one cause it had.
 
 (b) The narrower SQS poller grant. The library grants the function `sqs:ReceiveMessage`, `sqs:DeleteMessage` and
 `sqs:GetQueueAttributes` (3 actions); the product's role policies come from `queue.grant_consume_messages`, which adds
@@ -22,10 +29,11 @@ entries per stack, one per consumer role policy, not one. That premise of E7 is 
 - `DomainEvents(construct_path=...)`: `"nested"` (default, the 2.5.0 layout) or `"hand_built"` (or the
   `DomainEventsConstructPath` enum). `"hand_built"` rewrites `Metadata.aws:cdk:path` of every resource the construct
   owns so the `<id>` level is dropped, and only when CDK wrote the path. An unknown value raises at construction; a
-  collision with another construct, or with a second `hand_built` `DomainEvents` in the same scope, fails synth.
-- `ConsumerSpec.mapping_construct_id`: the construct id of the event source mapping, default `{name}Mapping`. The
-  mapping sits under the function, not under `DomainEvents`, so nesting does not explain its path difference; its
-  construct id may (design decision 4; needs the 16 pairs to confirm).
+  collision with another construct, or with a second `hand_built` `DomainEvents` that reports the same path, fails synth.
+- Construct ids the adopter states, mirroring the existing logical id pins: `topic_construct_id` on `DomainEvents`, and
+  `ConsumerSpec.construct_ids` (`queue`, `dead_letter_queue`, `subscription`, `event_source_mapping`). Defaults are the
+  2.5.0 ids. A construct id changes the derived logical id, so setting one without the matching logical id pin raises
+  and names the pin (fail closed).
 - Decision (b), owner chooses (design decision 5): option A, `DomainEvents(poller_grant="narrow" | "cdk_consume_messages")`
   with the default `narrow` unchanged and the product's exact 5 action set as a migration aid (recommended); or option
   B, no library change and 16 explicit allowlist entries per stack, each with a reason.
@@ -34,7 +42,7 @@ entries per stack, one per consumer role policy, not one. That premise of E7 is 
 ## Capabilities
 
 ### New Capabilities
-- `domain-events-construct-path`: the path layout, the mapping construct id and the poller grant choice of `DomainEvents`
+- `domain-events-construct-path`: the path layout, the stated construct ids and the poller grant choice of `DomainEvents`
 
 ### Modified Capabilities
 None. `add-domain-events-adoption-options` is unarchived and owns `domain-events-options`; this change adds a separate capability so the two archive in any order.
