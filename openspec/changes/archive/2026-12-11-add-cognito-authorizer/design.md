@@ -49,3 +49,11 @@ None that change what is built.
 - 2.1: an id and a construct cannot be compared at synth, so a group that names an id while the pug binds a construct is accepted. Not fixable in infrastructure code.
 - 3.3: the pug creates no IAM resource; the Cognito authorizer needs no invoke permission.
 - Not done here: 4.1 and 4.2 belong to the owner (release workflow, merge and archive).
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 41, commit `dada615`.
+- Release: shipped in `Version updated from 2.1.0 to 2.2.0` (commit `208d4fb`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- This supersedes the earlier line saying 4.1 and 4.2 belong to the owner: the release ran and the archive is done here.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
