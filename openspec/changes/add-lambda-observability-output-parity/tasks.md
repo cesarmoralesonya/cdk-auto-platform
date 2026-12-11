@@ -26,6 +26,6 @@
 ## 5. Release and adoption
 
 - [x] 5.1 Owner approves the design; verify the answers to the open questions are written in the Log
-- [ ] 5.2 Minor release 2.6.0 by the workflow; verify the version appears on PyPI
+- [ ] 5.2 Minor release 2.6.0 by the workflow, shared with `add-domain-events-construct-path`; verify the version appears on PyPI
 - [ ] 5.3 Fill the Log, merge and archive; verify `openspec validate --all --strict` passes
 - [ ] 5.4 Hand over to tx-platform: pin the release and run its `Infra Diff`; verify no alarm or dashboard replacement. Step 5 (`adopt-lambda-observability`) of tx-platform stays unticked until this pin exists
