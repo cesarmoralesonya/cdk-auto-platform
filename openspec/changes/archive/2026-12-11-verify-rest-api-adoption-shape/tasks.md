@@ -25,5 +25,5 @@
 
 ## 6. Close
 
-- [ ] 6.1 (owner step in `iden-q-tx-platform`) Correct the program row 8 and library follow-up rows: permission collapse is not needed, the blockers are F4 to F9; verify the next library change is chosen from `findings.md`
-- [ ] 6.2 Squash merge after 5.3 and 5.4; no version bump and no release in this change
+- [x] 6.1 (done in `iden-q-tx-platform` by pull request 520, rows 8 and the follow-up table) Correct the program row 8 and library follow-up rows: permission collapse is not needed, the blockers are F4 to F9; verify the next library change is chosen from `findings.md`
+- [x] 6.2 Squash merge (pull request 70) after 5.3 and 5.4; no version bump and no release in this change
