@@ -21,7 +21,7 @@
 - [x] 4.2 aws-cdk-lib matrix: run the fixture and the whole suite on 2.235.1 and on 2.278.0; verify the two templates are equal for the fixture and the suite passes on both
 - [x] 4.3 Compare the `Tags` property, `AlarmActions` and `TreatMissingData` of the fixture alarms with the same alarms created directly in the stack; verify no difference
 - [x] 4.4 `openspec validate add-lambda-observability-output-parity --strict --no-interactive` and `openspec validate --all --strict`; verify both are clean
-- [ ] 4.5 Corner case and security reports under `corner-cases/` and `security/` for 2.1 to 2.5; verify each records PASS
+- [x] 4.5 Corner case and security reports under `corner-cases/` and `security/` for 2.1 to 2.5; verify each records PASS
 
 ## 5. Release and adoption
 
