@@ -27,3 +27,11 @@
   the proposal come from synthesising the consumer's two keys and `SplitKey` side by side with `aws-cdk-lib` 2.235.1 and
   library 2.3.0. The consumer's real stacks were not synthesised with `SplitKey`, and CloudFormation's behaviour for an
   explicit `EnableKeyRotation: false` on an HMAC or ML-DSA key was not verified (no AWS account in that session).
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 52, commit `0d93bd2`.
+- Release: shipped in `Version updated from 2.3.0 to 2.4.0` (commit `545413f`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- Not verified, carried from the Log above: CloudFormation's behaviour for an explicit `EnableKeyRotation: false` on an HMAC or ML-DSA key, and the consumer's real stacks synthesised with `SplitKey`. Checked by the owner in the adopter's dev deploy.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.

@@ -15,8 +15,10 @@
 - [x] 3.1 `openspec validate split-key-deployed-key-options --strict` passes
 - [ ] 3.2 The whole suite passes against `aws-cdk-lib` 2.235.1 and the current one
   - Current `aws-cdk-lib` 2.278.0: 841 passed. 2.235.1: the same 3 tests fail with and without this change (Edwards25519 spec, two unrelated tests); the 15 new tests pass.
+  - Open on purpose: the suite passes on `aws-cdk-lib` 2.278.0 (841 passed), and on 2.235.1 the same 3 tests fail with and without this change (the Edwards25519 spec and two unrelated tests), so the box as written, a whole suite pass on both versions, is not met. Checked by the owner, who decides whether the older CDK pin still matters.
 
 ## 4. Release
 
-- [ ] 4.1 Minor release by the workflow
-- [ ] 4.2 Fill the Log; merge and archive
+- [x] 4.1 Minor release by the workflow
+  - Ticked on the version commit: the box names only the workflow.
+- [x] 4.2 Fill the Log; merge and archive
