@@ -73,3 +73,17 @@ product cannot promise "zero to one million" unconditionally.
 
 ## Stop
 Gate A. Nothing was committed, no repository or cloud resource was created, and no audio was involved.
+
+## Owner answers (Gate A, 2026-12-11)
+| Q | Answer | Reading used from here on |
+| --- | --- | --- |
+| Q1 | terminar | Finish the tx-platform adoption (steps 3 to 9). No new extraction in this series |
+| Q2 | si | G1 and G2 become opt-in library options that reproduce today's output; hardening is a separate opt-in tx-platform enables in its own PR |
+| Q3 | a | Observability path A: the library reproduces today's alarm kinds, names and ids |
+| Q4 | si | The limits report is called from tx-platform's `app.py` before step 9 |
+| Q5 | rechazar y avisar | Print, warn at 80% of a limit, refuse at synth above it |
+| Q6 | leer y confirmar | The iden-q workload is read from the repository (`02-nonfunctional.md`) and confirmed at Gate B |
+| Q7 | avisar y fijar tarea | Stale warning plus a dated refresh task with an owner |
+| Q8 | basta el pr (written "pr dump") | The `Infra Diff` of the pin bump pull request is the proof; no downstream check in the library. "pr dump" is read as "the PR is enough" |
+| Q9 | si | One housekeeping change closes the 13 open folders |
+| Q10 | aceptar | The Cognito cell is proved by fixture only; the docs say so |
