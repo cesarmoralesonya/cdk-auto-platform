@@ -10,7 +10,7 @@
 - [x] 2.2 The path aspect, rewriting only an existing path and including resources added later (depends: 2.1); verify the path scenarios and the no metadata scenario pass; the default construct ids give the nested 2.5.0 child ids
 - [x] 2.3 The collision validations: sibling and second instance (depends: 2.2); verify the collision scenarios pass
 - [x] 2.4 `topic_construct_id` and `ConsumerSpec.construct_ids` with the pin rules and the uniqueness checks (depends: 1.2); verify the construct id scenarios pass, including a refusal for each missing pin
-- [x] 2.5 `poller_grant` using `queue.grant_consume_messages` for the wide value, only if the owner chooses A (depends: 1.1); verify the grant scenarios pass, including the key case with no duplicate decrypt statement
+- [ ] 2.5 (open: code and tests exist, but the independent security verdict is BLOCK until the owner records the IAM simulation of the wide grant against the dev and prod function roles, task 4.1) `poller_grant` using `queue.grant_consume_messages` for the wide value, only if the owner chooses A (depends: 1.1); verify the grant scenarios pass, including the key case with no duplicate decrypt statement
 - [x] 2.6 Docs in `docs/domain-events.md`: each option and default, the premise of E7 and the owner's answer, the mapping caveat, the removal of the flag in the hardening pull request; verify every option is named and every number has a unit and a source
 
 ## 3. Verify
