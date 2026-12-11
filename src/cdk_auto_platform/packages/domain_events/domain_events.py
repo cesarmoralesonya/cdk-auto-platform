@@ -1,6 +1,6 @@
 from typing import Mapping, Optional, Sequence
 
-from aws_cdk import Aws
+from aws_cdk import Aws, Duration
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_iam as iam
@@ -18,15 +18,33 @@ from cdk_auto_platform.modules.events.consumer_queue.infrastructure import Consu
 _CONSUME_ACTIONS = ("sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes")
 
 
-def _validate(attribute: str, consumers: Sequence[ConsumerSpec]) -> None:
+def _validate(
+    attribute: str,
+    consumers: Sequence[ConsumerSpec],
+    allow_no_consumers: bool,
+    display_name: Optional[str],
+    flags: Mapping[str, object],
+) -> None:
+    for name, value in {"allow_no_consumers": allow_no_consumers, **flags}.items():
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} must be True or False, got {value!r}.")
+    if display_name is not None and (not isinstance(display_name, str) or not display_name.strip()):
+        raise ValueError(f"display_name must be a non blank string when given, got {display_name!r}.")
     if not isinstance(attribute, str) or not attribute.strip():
         raise ValueError("event_type_attribute must be the non blank name of the message attribute that carries the event type.")
-    if not consumers:
-        raise ValueError("Declare at least one consumer: a topic with no queue delivers to nobody.")
+    if not consumers and not allow_no_consumers:
+        raise ValueError(
+            "Declare at least one consumer: a topic with no queue delivers to nobody. "
+            "Pass allow_no_consumers=True when the topic is meant to have no consumer."
+        )
     names = [c.name for c in consumers]
     dupes = sorted({n for n in names if names.count(n) > 1})
     if dupes:
         raise ValueError(f"Duplicate consumer names: {dupes}. Each consumer needs its own name.")
+
+
+def _window(seconds: Optional[int]) -> Optional[Duration]:
+    return None if seconds is None else Duration.seconds(seconds)
 
 
 def _override(resource: Construct, logical_id: Optional[str]) -> None:
@@ -53,11 +71,20 @@ class DomainEvents(Construct):
         topic_logical_id: Optional[str] = None,
         encryption_key: Optional[kms.IKey] = None,
         dead_letter_alarm: Optional[DeadLetterAlarmSpec] = None,
+        display_name: Optional[str] = None,
+        allow_no_consumers: bool = False,
+        tls_only_policies: bool = True,
+        sqs_managed_encryption: bool = True,
     ) -> None:
         super().__init__(scope, construct_id)
-        _validate(event_type_attribute, consumers)
+        flags = {"tls_only_policies": tls_only_policies, "sqs_managed_encryption": sqs_managed_encryption}
+        _validate(event_type_attribute, consumers, allow_no_consumers, display_name, flags)
         self.event_type_attribute = event_type_attribute
-        self.topic = sns.Topic(self, "Topic", topic_name=topic_name, enforce_ssl=True)
+        self._tls_only = tls_only_policies
+        self._managed_encryption = sqs_managed_encryption
+        self.topic = sns.Topic(
+            self, "Topic", topic_name=topic_name, display_name=display_name, enforce_ssl=tls_only_policies
+        )
         _override(self.topic, topic_logical_id)
         self.queues: dict[str, sqs.Queue] = {}
         self.dead_letter_queues: dict[str, sqs.Queue] = {}
@@ -68,7 +95,12 @@ class DomainEvents(Construct):
             self._add_consumer(spec, spec.encryption_key or encryption_key, dead_letter_alarm)
 
     def _add_consumer(self, spec: ConsumerSpec, key: Optional[kms.IKey], alarm: Optional[DeadLetterAlarmSpec]) -> None:
-        pug = ConsumerQueuePug(self, ConsumerQueueParams(spec, key))
+        pug = ConsumerQueuePug(
+            self,
+            ConsumerQueueParams(
+                spec, key, tls_only_policies=self._tls_only, sqs_managed_encryption=self._managed_encryption
+            ),
+        )
         queue, dead = pug.play(), pug.dead_letter_queue
         self.queues[spec.name], self.dead_letter_queues[spec.name] = queue, dead
         self._subscribe(spec, queue, dead)
@@ -107,9 +139,19 @@ class DomainEvents(Construct):
                 )
             )
         ids = spec.ids
+        queue_policy = queue.node.find_child("Policy")
+        # SNS must not start delivering before the queue accepts it: fix the creation order.
+        created.node.add_dependency(queue_policy)
         _override(created, ids.subscription)
-        _override(queue.node.find_child("Policy"), ids.queue_policy)
-        _override(dead.node.find_child("Policy"), ids.dead_letter_queue_policy)
+        _override(queue_policy, ids.queue_policy)
+        dead_policy = dead.node.try_find_child("Policy")
+        if dead_policy is None and ids.dead_letter_queue_policy:
+            raise ValueError(
+                f"ids.dead_letter_queue_policy of consumer '{spec.name}' is set but no dead letter queue policy "
+                "exists: the policy is the TLS only one, so it needs tls_only_policies=True."
+            )
+        if dead_policy is not None:
+            _override(dead_policy, ids.dead_letter_queue_policy)
 
     def _alarm(self, spec: ConsumerSpec, dead: sqs.Queue, options: DeadLetterAlarmSpec) -> cloudwatch.Alarm:
         alarm = cloudwatch.Alarm(
@@ -146,6 +188,7 @@ class DomainEvents(Construct):
             batch_size=spec.batch_size,
             report_batch_item_failures=spec.report_batch_item_failures or None,
             max_concurrency=spec.max_concurrency,
+            max_batching_window=_window(spec.max_batching_window),
         )
         queue.grant(function, *_CONSUME_ACTIONS)
         if queue.encryption_master_key is not None:

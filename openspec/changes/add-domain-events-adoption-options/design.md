@@ -39,3 +39,11 @@ Two flags that weaken security exist after this change. Mitigation: they are nam
 None that change what is built.
 
 ## Log
+
+- 2026-12-11 Built on branch `feature/add-domain-events-adoption-options` after Gate B. Tasks 1.1 to 3.4 done in the same pull request; the version was not bumped.
+- 2026-12-11 Task 1.2: the property table of the adoption change lives in another repository and was not readable here; the differences were checked against the measured list in the brief. Consumerless topic, `DisplayName`, the 5 second window, the subscription `DependsOn`, TLS only policies (topic, queue and dead letter queue policies) and SQS managed encryption each map to an option or to the dependency; the narrower poller grant maps to E7 and has no option.
+- 2026-12-11 Reading 1: "zero consumers" is the opt in `allow_no_consumers`, because 2.4.0 raises on an empty list and defaults must equal 2.4.0.
+- 2026-12-11 Reading 2: the requirement text "still grant its publishers" is not buildable, the package never grants publish; the grant is unchanged and the adopter grants it. The requirement wording needs the owner's correction (see `corner-cases.md`).
+- 2026-12-11 `sqs_managed_encryption=False` deletes `SqsManagedSseEnabled` from the template because CDK would write `false`. `ids.dead_letter_queue_policy` with `tls_only_policies=False` raises, since that policy does not exist.
+- 2026-12-11 Task 3.4: commands written in `iam-simulation.md`, not run against any account.
+- 2026-12-11 Task 4.1 left unticked on purpose: releases are serialised by the owner across three parallel sessions, so no version bump and no release here. 4.2 stays open until the owner releases, merges and archives.

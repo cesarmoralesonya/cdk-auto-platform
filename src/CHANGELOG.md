@@ -14,6 +14,8 @@
 
 - `DomainEvents` (`cdk_auto_platform.packages.domain_events`): one SNS topic and, per consumer, a queue filtered on an event type attribute, a dead letter queue with a required `max_receive_count`, SQS managed encryption unless a key is given, an event source mapping with an explicit batch size and an opt in dead letter depth alarm. Additive; see `docs/domain-events.md`.
 
+- `DomainEvents` adoption options: `allow_no_consumers`, `display_name`, `ConsumerSpec.max_batching_window`, and the hardening flags `tls_only_policies` and `sqs_managed_encryption` (both default true, so the output is the 2.4.0 output). Each subscription now has a `DependsOn` on its queue policy: one added line in the template of existing consumers, no replacement. See `docs/domain-events.md`.
+
 ### Breaking changes
 
 - `GitHubOidc` now requires `repositories` (a non empty list of `owner/repo`) and accepts an optional `environments` list. The role trust policy now conditions on `sub` as well as `aud`. Version 1 trusted every repository on github.com.
