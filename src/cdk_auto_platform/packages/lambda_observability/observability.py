@@ -1,11 +1,14 @@
+from enum import Enum
 from typing import Callable, Collection, Mapping, Optional, Sequence, Union
 
-from aws_cdk import Annotations, Duration, Token
+from aws_cdk import Annotations, Aspects, Duration, Token
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_sns as sns
 from constructs import Construct
+
+from cdk_auto_platform.utils.construct_path import HandBuiltPaths, PathCollisionValidation, coerce_enum
 
 DEFAULT_PERIOD = Duration.minutes(5)
 
@@ -28,6 +31,23 @@ MAX_NO_ALARMS_REASON_LENGTH = 200
 NO_ALARMS_METADATA = "cdk-auto-platform:no-alarms-reason"
 
 AlarmId = Union[str, Callable[[str], str]]
+
+_PATH_REMEDY = (
+    "Rename the other construct, give each instance its own alarm_ids and dashboard=False on all but one, "
+    "or pass construct_path='nested' (the default)."
+)
+
+
+class LambdaObservabilityConstructPath(str, Enum):
+    """Where the resources sit in the construct tree, which is what ``Metadata.aws:cdk:path`` reports.
+
+    ``NESTED`` is the 2.6.0 behaviour: ``<id>/<alarm id>/Resource``. ``HAND_BUILT`` drops the ``<id>`` level, so an
+    alarm reads ``<alarm id>/Resource`` as it does when it is created directly in the caller's scope. Neither changes a
+    logical id.
+    """
+
+    NESTED = "nested"
+    HAND_BUILT = "hand_built"
 
 
 def _key(fn: lambda_.IFunction) -> str:
@@ -244,6 +264,10 @@ class LambdaObservability(Construct):
     the construct id, the name and the description of each, and whether the construct owns the dashboard.
     `no_alarms_reason` is the one explicit way to create no alarms: it needs a literal reason, which is printed as a
     warning at synth and kept in the construct metadata.
+
+    `construct_path="hand_built"` reports every alarm, and the dashboard, without the construct id in
+    `Metadata.aws:cdk:path`, as if they had been created directly in the caller's scope. It changes no logical id and no
+    property, and it fails synth when another construct reports or owns one of those paths.
     """
 
     def __init__(
@@ -266,7 +290,16 @@ class LambdaObservability(Construct):
         alarm_description: Optional[Callable[[str, str], str]] = None,
         dashboard: bool = True,
         no_alarms_reason: Optional[str] = None,
+        construct_path: LambdaObservabilityConstructPath | str = LambdaObservabilityConstructPath.NESTED,
     ) -> None:
+        # Validated before the construct is created, so a refusal leaves no child in the scope.
+        path_mode = coerce_enum(
+            "LambdaObservability",
+            LambdaObservabilityConstructPath,
+            "construct_path",
+            construct_path,
+            "'nested' keeps the 2.6.0 paths, 'hand_built' reports the resources without the construct id.",
+        )
         super().__init__(scope, construct_id)
         _check_dashboard_and_reason(
             dashboard,
@@ -335,6 +368,10 @@ class LambdaObservability(Construct):
             )
         if no_alarms_reason is not None:
             self._declare_no_alarms(no_alarms_reason)
+        if path_mode is LambdaObservabilityConstructPath.HAND_BUILT:
+            # An aspect, not a pass here: the tree is open, a consumer can add an alarm under the construct later.
+            Aspects.of(self).add(HandBuiltPaths(self))
+            self.node.add_validation(PathCollisionValidation(self, LambdaObservability, _PATH_REMEDY))
 
     def _declare_no_alarms(self, reason: str) -> None:
         """Make the absence of alarms visible: a synth warning and a metadata entry."""

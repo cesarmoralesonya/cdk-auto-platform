@@ -1,0 +1,388 @@
+{
+  "Parameters": {
+    "BootstrapVersion": {
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
+      "Type": "AWS::SSM::Parameter::Value<String>"
+    }
+  },
+  "Resources": {
+    "ObsDashboardD217891F": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/Dashboard/Resource"
+      },
+      "Properties": {
+        "DashboardBody": {
+          "Fn::Join": [
+            "",
+            [
+              "{\"widgets\":[{\"type\":\"metric\",\"width\":8,\"height\":6,\"x\":0,\"y\":0,\"properties\":{\"view\":\"timeSeries\",\"title\":\"alpha\",\"region\":\"",
+              {
+                "Ref": "AWS::Region"
+              },
+              "\",\"metrics\":[[\"AWS/Lambda\",\"Errors\",\"FunctionName\",\"",
+              {
+                "Ref": "alpha4CB33A6B"
+              },
+              "\",{\"stat\":\"Sum\"}],[\"AWS/Lambda\",\"Throttles\",\"FunctionName\",\"",
+              {
+                "Ref": "alpha4CB33A6B"
+              },
+              "\",{\"stat\":\"Sum\"}],[\"AWS/Lambda\",\"Duration\",\"FunctionName\",\"",
+              {
+                "Ref": "alpha4CB33A6B"
+              },
+              "\",{\"stat\":\"Maximum\",\"yAxis\":\"right\"}]],\"annotations\":{\"horizontal\":[{\"value\":30000,\"label\":\"timeout\",\"yAxis\":\"right\"}]},\"yAxis\":{}}},{\"type\":\"metric\",\"width\":8,\"height\":6,\"x\":8,\"y\":0,\"properties\":{\"view\":\"timeSeries\",\"title\":\"beta\",\"region\":\"",
+              {
+                "Ref": "AWS::Region"
+              },
+              "\",\"metrics\":[[\"AWS/Lambda\",\"Errors\",\"FunctionName\",\"",
+              {
+                "Ref": "beta569D0BEC"
+              },
+              "\",{\"stat\":\"Sum\"}],[\"AWS/Lambda\",\"Throttles\",\"FunctionName\",\"",
+              {
+                "Ref": "beta569D0BEC"
+              },
+              "\",{\"stat\":\"Sum\"}],[\"AWS/Lambda\",\"Duration\",\"FunctionName\",\"",
+              {
+                "Ref": "beta569D0BEC"
+              },
+              "\",{\"stat\":\"Maximum\",\"yAxis\":\"right\"}]],\"annotations\":{\"horizontal\":[{\"value\":10000,\"label\":\"timeout\",\"yAxis\":\"right\"}]},\"yAxis\":{}}}]}"
+            ]
+          ]
+        }
+      },
+      "Type": "AWS::CloudWatch::Dashboard"
+    },
+    "ObsalphaDuration3881B629": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/alpha-Duration/Resource"
+      },
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "TopicBFC7AF6E"
+          }
+        ],
+        "AlarmDescription": "Duration for the Lambda function alpha",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "alpha4CB33A6B"
+            }
+          }
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "Duration",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Threshold": 24000,
+        "TreatMissingData": "notBreaching"
+      },
+      "Type": "AWS::CloudWatch::Alarm"
+    },
+    "ObsalphaErrors8DF5F6B0": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/alpha-Errors/Resource"
+      },
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "TopicBFC7AF6E"
+          }
+        ],
+        "AlarmDescription": "Errors for the Lambda function alpha",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "alpha4CB33A6B"
+            }
+          }
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      },
+      "Type": "AWS::CloudWatch::Alarm"
+    },
+    "ObsalphaThrottlesAC6E0CC1": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/alpha-Throttles/Resource"
+      },
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "TopicBFC7AF6E"
+          }
+        ],
+        "AlarmDescription": "Throttles for the Lambda function alpha",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "alpha4CB33A6B"
+            }
+          }
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "Throttles",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      },
+      "Type": "AWS::CloudWatch::Alarm"
+    },
+    "ObsbetaDurationB89A7964": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/beta-Duration/Resource"
+      },
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "TopicBFC7AF6E"
+          }
+        ],
+        "AlarmDescription": "Duration for the Lambda function beta",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "beta569D0BEC"
+            }
+          }
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "Duration",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Statistic": "Maximum",
+        "Threshold": 8000,
+        "TreatMissingData": "notBreaching"
+      },
+      "Type": "AWS::CloudWatch::Alarm"
+    },
+    "ObsbetaErrorsF941C934": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/beta-Errors/Resource"
+      },
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "TopicBFC7AF6E"
+          }
+        ],
+        "AlarmDescription": "Errors for the Lambda function beta",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "beta569D0BEC"
+            }
+          }
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      },
+      "Type": "AWS::CloudWatch::Alarm"
+    },
+    "ObsbetaThrottles920C013E": {
+      "Metadata": {
+        "aws:cdk:path": "S/Obs/beta-Throttles/Resource"
+      },
+      "Properties": {
+        "AlarmActions": [
+          {
+            "Ref": "TopicBFC7AF6E"
+          }
+        ],
+        "AlarmDescription": "Throttles for the Lambda function beta",
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "beta569D0BEC"
+            }
+          }
+        ],
+        "EvaluationPeriods": 1,
+        "MetricName": "Throttles",
+        "Namespace": "AWS/Lambda",
+        "Period": 300,
+        "Statistic": "Sum",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      },
+      "Type": "AWS::CloudWatch::Alarm"
+    },
+    "TopicBFC7AF6E": {
+      "Metadata": {
+        "aws:cdk:path": "S/Topic/Resource"
+      },
+      "Type": "AWS::SNS::Topic"
+    },
+    "alpha4CB33A6B": {
+      "DependsOn": [
+        "alphaServiceRole7C7268D7"
+      ],
+      "Metadata": {
+        "aws:cdk:path": "S/alpha/Resource"
+      },
+      "Properties": {
+        "Code": {
+          "ZipFile": "def handler(e, c): return 1"
+        },
+        "FunctionName": "alpha",
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "alphaServiceRole7C7268D7",
+            "Arn"
+          ]
+        },
+        "Runtime": "python3.12",
+        "Timeout": 30
+      },
+      "Type": "AWS::Lambda::Function"
+    },
+    "alphaServiceRole7C7268D7": {
+      "Metadata": {
+        "aws:cdk:path": "S/alpha/ServiceRole/Resource"
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition"
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+              ]
+            ]
+          }
+        ]
+      },
+      "Type": "AWS::IAM::Role"
+    },
+    "beta569D0BEC": {
+      "DependsOn": [
+        "betaServiceRole67927BED"
+      ],
+      "Metadata": {
+        "aws:cdk:path": "S/beta/Resource"
+      },
+      "Properties": {
+        "Code": {
+          "ZipFile": "def handler(e, c): return 1"
+        },
+        "FunctionName": "beta",
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "betaServiceRole67927BED",
+            "Arn"
+          ]
+        },
+        "Runtime": "python3.12",
+        "Timeout": 10
+      },
+      "Type": "AWS::Lambda::Function"
+    },
+    "betaServiceRole67927BED": {
+      "Metadata": {
+        "aws:cdk:path": "S/beta/ServiceRole/Resource"
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition"
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+              ]
+            ]
+          }
+        ]
+      },
+      "Type": "AWS::IAM::Role"
+    }
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5"
+                  ],
+                  {
+                    "Ref": "BootstrapVersion"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+        }
+      ]
+    }
+  }
+}

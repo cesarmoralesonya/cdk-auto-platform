@@ -136,6 +136,59 @@ To adopt the construct with a zero diff against alarms that already exist:
   CloudFormation refuses an empty template. That is the caller's stack to fill.
 - Tags set with `Tags.of(stack)` apply to the library alarms like any other; the library adds none.
 
+## Matching a hand built construct path
+
+`Metadata.aws:cdk:path` records where a resource sits in the construct tree. An alarm created by `LambdaObservability`
+reports `<stack>/<id>/<alarm id>/Resource`; the same alarm created directly in the stack reports
+`<stack>/<alarm id>/Resource`. CloudFormation ignores `Metadata`, but a template diff gate counts every difference: the
+measurement that motivated the option (a product adopting 2.6.0, `scripts/infra_diff.py` with an empty allowlist, read
+2026-12-11) showed 104 differences, one path per function alarm, and nothing else besides the `CDKMetadata` `Analytics`
+string.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `construct_path` (unreleased, next minor) | `"nested"` | `"nested"` is the 2.6.0 layout, byte for byte. `"hand_built"` reports every resource the construct owns without the `<id>` level: each alarm and the dashboard. Also accepts `LambdaObservabilityConstructPath`, exported from `cdk_auto_platform.packages.lambda_observability`. |
+
+What `"hand_built"` does and does not do:
+
+- It rewrites `Metadata.aws:cdk:path` only, through an aspect, so an alarm added under the construct after construction is
+  covered too. No logical id, name, description, threshold, period, action or tag changes.
+- It rewrites a path only where CDK already wrote one. With path metadata off (`aws:cdk:enable-path-metadata`), the
+  template has no `Metadata` with or without the option.
+- The dashboard is covered: it reports `<stack>/Dashboard/Resource`. With `dashboard=False` there is nothing to rewrite.
+  The dashboard construct id stays `Dashboard`; there is no option to change it.
+- It does not replace the rule of the construct id `Default`. `Default` hides the segment from the logical id and
+  `"hand_built"` hides it from the path; adopting an existing set of alarms needs both. Any other id changes every
+  logical id.
+- `no_alarms_reason` with `dashboard=False` and `"hand_built"` is accepted and owns nothing, so there is nothing to
+  rewrite.
+- An unknown value, `None` or a value that is not text raises `ValueError` at construction, naming `'nested'` and
+  `'hand_built'`, before any child is created.
+
+Adoption recipe, with the options that reproduce the deployed alarms:
+
+```python
+LambdaObservability(
+    self,
+    "Default",
+    functions=imported_functions,
+    alarm_kinds=["Errors"],
+    alarm_ids={"Errors": "errors"},
+    dashboard=False,
+    construct_path="hand_built",
+)
+```
+
+Synth fails, naming the path, both owners and the ways out, when `"hand_built"` reports a path that another construct or
+resource in the same scope already reports or owns. The usual causes: a `cloudwatch.Dashboard(stack, "Dashboard")` of
+the product (pass `dashboard=False`), an alarm of the product with the same construct id, and a second
+`LambdaObservability` in the same scope monitoring the same functions with the default alarm ids (give the second its
+own `alarm_ids` and `dashboard=False`). Two `"hand_built"` instances are valid when every reported path is distinct. The
+check is quiet when path metadata is off, because no path is reported then.
+
+The `Analytics` string of the `CDKMetadata` resource differs whenever a template is built with another set of classes. It
+is not a library option and stays the product's decision.
+
 ## Cost
 
 Each alarm is a flat monthly charge. At the standard alarm price of $0.10 per alarm per month and 10 free alarms,
