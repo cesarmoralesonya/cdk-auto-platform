@@ -58,3 +58,10 @@ Each task writes what it taught that this design did not say.
 - CDK's `grant_read_data` adds `GetRecords` and `GetShardIterator` on the table ARN. They have no effect on a table (they apply to stream ARNs), and keeping the CDK grant keeps adoption a zero diff. A narrower statement would be a diff on every adopter.
 - Log retention is not attached by the package: iden-q skips it on LOCAL for a product reason, so it stays in the hook.
 - Not fixed, documented: environment variable names reserved by Lambda and the 4 KB environment limit are checked by CloudFormation at deploy, not at synth.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 40, commit `ae56b33`.
+- Release: shipped in `Version updated from 2.0.1 to 2.1.0` (commit `d1d722c`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
