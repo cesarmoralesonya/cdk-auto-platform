@@ -1,6 +1,6 @@
 from typing import Callable, Collection, Mapping, Optional, Sequence, Union
 
-from aws_cdk import Duration, Token
+from aws_cdk import Annotations, Duration, Token
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_lambda as lambda_
@@ -15,8 +15,17 @@ ALARM_KINDS = ("Errors", "Throttles", "Duration")
 #: The longest alarm name CloudWatch accepts.
 MAX_ALARM_NAME_LENGTH = 255
 
-#: The construct id of the dashboard; an alarm id may not take it.
+#: The construct id of the dashboard; an alarm id may not take it while the dashboard exists.
 DASHBOARD_ID = "Dashboard"
+
+#: The longest alarm description CloudWatch accepts (PutMetricAlarm, AlarmDescription).
+MAX_ALARM_DESCRIPTION_LENGTH = 1024
+
+#: The longest no_alarms_reason: a library choice, long enough for a sentence and short enough for one synth line.
+MAX_NO_ALARMS_REASON_LENGTH = 200
+
+#: The metadata entry that records why a construct creates no alarms.
+NO_ALARMS_METADATA = "cdk-auto-platform:no-alarms-reason"
 
 AlarmId = Union[str, Callable[[str], str]]
 
@@ -81,7 +90,8 @@ def _kinds(alarm_kinds: Optional[Collection[str]]) -> tuple:
     if not requested:
         raise ValueError(
             "At least one alarm kind is required: an empty alarm_kinds would silence every alarm. "
-            f"Valid kinds: {list(ALARM_KINDS)}."
+            f"Valid kinds: {list(ALARM_KINDS)}. To create no alarms on purpose, pass no_alarms_reason "
+            "with the reason instead of an empty list."
         )
     unknown = sorted({str(k) for k in requested if k not in ALARM_KINDS})
     if unknown:
@@ -130,14 +140,72 @@ def _alarm_name(alarm_name: Callable[[str, str], str], key: str, kind: str) -> s
     return value
 
 
-def _plan(keys, kinds, alarm_ids, alarm_name) -> dict:
-    """Resolve every id and name before anything is created, so a refusal leaves no partial construct tree."""
+def _alarm_description(alarm_description: Callable[[str, str], str], key: str, kind: str) -> str:
+    value = alarm_description(key, kind)
+    if not isinstance(value, str):
+        raise ValueError(f"The alarm description for {key}/{kind} must be a string, got {type(value).__name__}.")
+    if not value.strip():
+        raise ValueError(
+            f"The alarm description for {key}/{kind} is blank. "
+            f"Return a description of 1 to {MAX_ALARM_DESCRIPTION_LENGTH} characters."
+        )
+    if len(value) > MAX_ALARM_DESCRIPTION_LENGTH:
+        raise ValueError(
+            f"The alarm description for {key}/{kind} has {len(value)} characters; "
+            f"CloudWatch allows at most {MAX_ALARM_DESCRIPTION_LENGTH}."
+        )
+    return value
+
+
+def _check_reason(reason, conflicts: Mapping[str, bool]) -> None:
+    """Validate no_alarms_reason and refuse every option that would configure alarms that do not exist."""
+    if not isinstance(reason, str) or not reason.strip() or Token.is_unresolved(reason):
+        shown = "an unresolved token" if isinstance(reason, str) and reason.strip() else repr(reason)
+        raise ValueError(
+            f"no_alarms_reason must be a literal, non blank text of at most {MAX_NO_ALARMS_REASON_LENGTH} "
+            f"characters that says why no alarm is created, got {shown}."
+        )
+    if not reason.isprintable():
+        raise ValueError(
+            "no_alarms_reason must be one line of printable characters: a newline or another control character "
+            "could forge a second line in the synth output. Remove it."
+        )
+    if len(reason) > MAX_NO_ALARMS_REASON_LENGTH:
+        raise ValueError(
+            f"no_alarms_reason has {len(reason)} characters; the most allowed is {MAX_NO_ALARMS_REASON_LENGTH}. "
+            "Shorten it to one sentence."
+        )
+    for option, given in conflicts.items():
+        if given:
+            raise ValueError(
+                f"no_alarms_reason creates no alarms, so it cannot be combined with {option}. "
+                f"Remove {option}, or remove no_alarms_reason to create alarms."
+            )
+
+
+def _check_dashboard_and_reason(dashboard, dashboard_name, reason, conflicts: Mapping[str, bool]) -> None:
+    """Refuse a dashboard that is not a boolean, a name without a dashboard, and an invalid or conflicting reason."""
+    if not isinstance(dashboard, bool):
+        raise ValueError(f"dashboard must be a boolean (True keeps the dashboard), got {dashboard!r}.")
+    if not dashboard and dashboard_name is not None:
+        raise ValueError("dashboard_name was given with dashboard=False: a name needs a dashboard. Remove one.")
+    if reason is not None:
+        _check_reason(reason, conflicts)
+
+
+def _plan(keys, kinds, alarm_ids, alarm_name, alarm_description, dashboard) -> dict:
+    """Resolve every id, name and description before anything is created, so a refusal leaves no partial tree."""
     if alarm_name is not None and not callable(alarm_name):
         raise ValueError(
             f"alarm_name must be a callable taking (function name, kind) and returning the name, got {alarm_name!r}."
         )
+    if alarm_description is not None and not callable(alarm_description):
+        raise ValueError(
+            "alarm_description must be a callable taking (function name, kind) and returning the description, "
+            f"got {alarm_description!r}."
+        )
     plan: dict = {}
-    ids: dict = {DASHBOARD_ID: "the dashboard"}
+    ids: dict = {DASHBOARD_ID: "the dashboard"} if dashboard else {}
     names: dict = {}
     for key in keys:
         for kind in kinds:
@@ -147,6 +215,9 @@ def _plan(keys, kinds, alarm_ids, alarm_name) -> dict:
                     f"Construct id '{cid}' is used by {ids[cid]} and by {key}/{kind}. Give each alarm its own id."
                 )
             ids[cid] = f"{key}/{kind}"
+            description = f"{kind} for the Lambda function {key}"
+            if alarm_description is not None:
+                description = _alarm_description(alarm_description, key, kind)
             name = None
             if alarm_name is not None:
                 name = _alarm_name(alarm_name, key, kind)
@@ -156,7 +227,7 @@ def _plan(keys, kinds, alarm_ids, alarm_name) -> dict:
                         "Give each alarm its own name."
                     )
                 names[name] = f"{key}/{kind}"
-            plan[(key, kind)] = (cid, name)
+            plan[(key, kind)] = (cid, name, description)
     return plan
 
 
@@ -168,8 +239,11 @@ class LambdaObservability(Construct):
 
     Cost: each alarm is a flat monthly charge, so three per function by default; see docs/lambda-observability.md.
 
-    Without `alarm_kinds`, `alarm_ids` and `alarm_name` the output is the one of 2.4.0. The three options reproduce
-    a set of alarms that is already deployed: which kinds exist, the construct id of each and the alarm name.
+    Without `alarm_kinds`, `alarm_ids`, `alarm_name`, `alarm_description`, `dashboard` and `no_alarms_reason` the
+    output is the one of 2.4.0. The options reproduce a set of alarms that is already deployed: which kinds exist,
+    the construct id, the name and the description of each, and whether the construct owns the dashboard.
+    `no_alarms_reason` is the one explicit way to create no alarms: it needs a literal reason, which is printed as a
+    warning at synth and kept in the construct metadata.
     """
 
     def __init__(
@@ -189,15 +263,32 @@ class LambdaObservability(Construct):
         alarm_kinds: Optional[Collection[str]] = None,
         alarm_ids: Optional[Mapping[str, AlarmId]] = None,
         alarm_name: Optional[Callable[[str, str], str]] = None,
+        alarm_description: Optional[Callable[[str, str], str]] = None,
+        dashboard: bool = True,
+        no_alarms_reason: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
+        _check_dashboard_and_reason(
+            dashboard,
+            dashboard_name,
+            no_alarms_reason,
+            {
+                "alarm_kinds": alarm_kinds is not None,
+                "alarm_ids": alarm_ids is not None,
+                "alarm_name": alarm_name is not None,
+                "alarm_description": alarm_description is not None,
+                "alarm_topic": alarm_topic is not None,
+            },
+        )
         keys = [_key(f) for f in functions]
         timeouts = timeouts or {}
         _validate(functions, keys, timeouts, duration_ratio, errors_threshold, throttles_threshold, evaluation_periods)
-        kinds = _kinds(alarm_kinds)
+        kinds = () if no_alarms_reason is not None else _kinds(alarm_kinds)
         alarm_ids = alarm_ids or {}
         _check_ids(alarm_ids, kinds)
-        plan = _plan(keys, kinds, alarm_ids, alarm_name)
+        plan = _plan(keys, kinds, alarm_ids, alarm_name, alarm_description, dashboard)
+        self.no_alarms_reason: Optional[str] = no_alarms_reason
+        self.dashboard: Optional[cloudwatch.Dashboard] = None
         self.alarms: dict[str, list[cloudwatch.Alarm]] = {}
         widgets = []
         for fn, key in zip(functions, keys):
@@ -213,8 +304,8 @@ class LambdaObservability(Construct):
             group = []
             for kind in kinds:
                 metric, threshold = specs[kind]()
-                cid, name = plan[(key, kind)]
-                group.append(self._alarm(cid, key, kind, metric, threshold, evaluation_periods, name))
+                cid, name, description = plan[(key, kind)]
+                group.append(self._alarm(cid, metric, threshold, evaluation_periods, name, description))
             self.alarms[key] = group
             annotations = (
                 [cloudwatch.HorizontalAnnotation(value=limit.to_milliseconds(), label="timeout")]
@@ -235,22 +326,29 @@ class LambdaObservability(Construct):
             for group in self.alarms.values():
                 for alarm in group:
                     alarm.add_alarm_action(action)
-        self.dashboard = cloudwatch.Dashboard(
-            self,
-            DASHBOARD_ID,
-            dashboard_name=dashboard_name,
-            widgets=[widgets[i : i + 3] for i in range(0, len(widgets), 3)],
-        )
+        if dashboard:
+            self.dashboard = cloudwatch.Dashboard(
+                self,
+                DASHBOARD_ID,
+                dashboard_name=dashboard_name,
+                widgets=[widgets[i : i + 3] for i in range(0, len(widgets), 3)],
+            )
+        if no_alarms_reason is not None:
+            self._declare_no_alarms(no_alarms_reason)
+
+    def _declare_no_alarms(self, reason: str) -> None:
+        """Make the absence of alarms visible: a synth warning and a metadata entry."""
+        Annotations.of(self).add_warning(f"No alarms are created on purpose: {reason}")
+        self.node.add_metadata(NO_ALARMS_METADATA, reason)
 
     def _alarm(
         self,
         cid: str,
-        key: str,
-        kind: str,
         metric: cloudwatch.IMetric,
         threshold: float,
         periods: int,
         name: Optional[str],
+        description: str,
     ) -> cloudwatch.Alarm:
         return cloudwatch.Alarm(
             self,
@@ -261,5 +359,5 @@ class LambdaObservability(Construct):
             evaluation_periods=periods,
             comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
-            alarm_description=f"{kind} for the Lambda function {key}",
+            alarm_description=description,
         )

@@ -55,8 +55,8 @@ dashboard.
 - **THEN** that dashboard has the logical id it has without the construct
 
 ### Requirement: No alarms is an explicit, reasoned mode
-The construct SHALL create no alarms only when `no_alarms_reason` is a literal, non blank string of at most 200
-characters. It SHALL print that reason as a warning in the synth output and keep it in the construct metadata. An empty
+The construct SHALL create no alarms only when `no_alarms_reason` is a literal, non blank, single line string of at most 200
+characters, with no control character. It SHALL print that reason as a warning in the synth output and keep it in the construct metadata. An empty
 `alarm_kinds` SHALL keep raising, and the message SHALL name `no_alarms_reason`. The mode SHALL refuse to combine with
 `alarm_kinds`, `alarm_ids`, `alarm_name`, `alarm_description` and `alarm_topic`.
 
@@ -71,6 +71,10 @@ characters. It SHALL print that reason as a warning in the synth output and keep
 #### Scenario: Blank or token reason
 - **WHEN** `no_alarms_reason` is blank, only spaces, 201 characters long or an unresolved token
 - **THEN** the construct raises and says what a valid reason is
+
+#### Scenario: Control character
+- **WHEN** `no_alarms_reason` holds a newline or another control character
+- **THEN** the construct raises and says the reason must be one line of printable characters
 
 #### Scenario: Contradiction
 - **WHEN** `no_alarms_reason` is passed together with `alarm_kinds=["Errors"]` or with an `alarm_topic`

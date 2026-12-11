@@ -120,7 +120,7 @@ change is pinned there.
 
 | # | Edge case | Handling |
 | --- | --- | --- |
-| 1 | Alarm id collisions: two kinds or functions resolving to one construct id, an id equal to `Dashboard` while the dashboard exists, an id equal to `Default` | The first two are already refused by `_plan`. `Dashboard` stays reserved only while the dashboard exists (decision 3). An alarm id `Default` under the construct id `Default` leaves an empty id and CDK raises its own error; a library refusal with a clear message is added in task 2.4 |
+| 1 | Alarm id collisions: two kinds or functions resolving to one construct id, an id equal to `Dashboard` while the dashboard exists, an id equal to `Default` | The first two are already refused by `_plan`. `Dashboard` stays reserved only while the dashboard exists (decision 3). An alarm id `Default` under the construct id `Default` leaves an empty id and CDK raises its own error; not refused: 2.5.0 accepts it (task 2.4 was removed, see the Log) and a test pins that |
 | 2 | Alarm name collisions with product alarms (`api-5xx`, `passphrase-spray`, `api-latency`) or with a second `LambdaObservability` | The library checks one construct only; CloudWatch alarm names are unique per Region, so a clash fails at deploy. Documented; the fixture includes the three product alarms to prove no id or name clash with the measured shape |
 | 3 | Tags: stack-level `Tags.of()` apply to library alarms like product ones; the dashboard resource takes no tags | Task 4.3 compares the `Tags` property of the 104 alarms in the fixture; the library adds none itself |
 | 4 | Literal ARN with a deploy time token (region or account from the stack) makes the dimension an expression, not a literal | Documented in the adoption recipe: build the ARN from literals when the product's template has literals |
@@ -182,3 +182,42 @@ Draft. Entries are added while the build runs; each task writes what it taught t
   `Fn::Select` expression and the key is the construct id; the logical ids carry no `Default` segment
   (`txprodauthcommandsErrorsB63684D7`). Not measured: the full 52 function product shape, the product dashboard, tags;
   tasks 1.2, 4.2 and 4.3 cover them.
+
+- 2026-12-11, Gate B answers (task 5.1): the owner approved every recommendation of the design. (1) `alarm_description`
+  takes `(function name, kind)`, like `alarm_name`. (2) `dashboard=False`; the product keeps its own dashboard and the
+  `Dashboard` construct id is released when it is `False`. (3) `no_alarms_reason` is a literal, non blank text of at most
+  200 characters, shown as a synth warning plus construct metadata, refused with `alarm_kinds`, `alarm_ids`,
+  `alarm_name`, `alarm_description` and `alarm_topic`; `alarm_kinds=[]` still raises. (4) The imported function key
+  behaviour is documented and pinned by tests, not changed. (5) `no_alarms_reason` may combine with `dashboard=False`.
+  (6) Minor bump 2.5.0 to 2.6.0 later, by the release workflow, not by the build.
+- 2026-12-11, build, tests first: 61 of the 65 new tests failed on the unchanged source for the right reason (an
+  unexpected keyword argument, or the missing refusal); the four that passed are the caveat pins and the default
+  snapshot, which is what they must do on unchanged keying code.
+- 2026-12-11, `empty alarm_ids` counts as given: the mode refuses `alarm_ids={}` and `alarm_kinds=[]` too (the test is
+  `is not None`), so a filter that matched nothing cannot slip in next to a reason. The design said "refuses to
+  combine"; this pins that an empty value is still a value.
+- 2026-12-11, task 2.4 removed: the independent security review measured that origin/main accepts the construct id
+  `Default` with the alarm id `Default` and synthesises an alarm with the logical id `Resource` (CDK hides `Default` but
+  not the L1 child `Resource`). The refusal would have broken the rule that defaults keep 2.5.0 behaviour and its message
+  was false, so it was removed with its tests, and a test pins the 2.5.0 behaviour. The design said the id leaves an empty
+  logical id; the measurement says it does not.
+- 2026-12-11, `no_alarms_reason` refuses control characters (`str.isprintable()` is false): a newline could forge a
+  second line in the synth output. Fail closed, inside the approved spirit of decision 4.
+- 2026-12-11, matrix (task 4.2): the whole suite passes on aws-cdk-lib 2.278.0 (1239 passed) and on 2.235.1 (1236
+  passed, 3 failed). The 3 failures are the same 3 as on the unchanged main (measured before the first edit):
+  `test_an_authorizer_function_built_in_another_stack_is_refused_not_exported`,
+  `test_role_with_no_hook_holds_only_logs_and_read_on_the_declared_table` and
+  `test_every_allowed_spec_is_supported_by_the_pinned_cdk[ECC_NIST_EDWARDS25519]`. The default template, the template
+  with options at their defaults and every alarm of the product shaped fixture are byte identical on both versions.
+  One difference exists and is outside the library: the product's own `AWS::CloudWatch::Dashboard` takes the stack tag
+  (`Tags`) on 2.278.0 and not on 2.235.1. This corrects edge case 3 ("the dashboard resource takes no tags"): that
+  holds on 2.235.1 only. The library creates no dashboard in that shape, so the adopter's `Infra Diff` is the place to
+  see it when the pin moves to a newer aws-cdk-lib.
+- 2026-12-11, tags (task 4.3): the `Tags` property, `AlarmActions` and `TreatMissingData` of the fixture alarms equal
+  those of the same alarms created directly in the stack (whole resource equality, with a stack tag applied).
+- 2026-12-11, task 4.5 is not done. The agents `ltzvf-engineering:corner-case-hunter` and
+  `ltzvf-engineering:security-reviewer` are not available in the build session (the plugin is not installed), and the
+  reports must not be written by the builder. The `corner-cases/` and `security/` folders are therefore absent and task
+  4.5 stays unticked until the parent session runs the independent reviewers.
+- 2026-12-11, the version is still 2.5.0 in this change; tasks 5.2 to 5.4 belong to the release workflow and the
+  tx-platform pin.

@@ -25,7 +25,7 @@ a template.
 | `evaluation_periods` | 1 | Consecutive breaching periods before the alarm fires. |
 | `timeouts` | none | Timeout per function, keyed by function name, or by construct id when the function has no explicit name. Needed for imported functions, which do not expose their timeout; without it the construct raises. |
 | `alarm_topic` | none | An SNS topic wired as the alarm action. Without it the alarms only change state. Paging and routing belong to the topic you own. |
-| `dashboard_name` | generated | Name of the dashboard. |
+| `dashboard_name` | generated | Name of the dashboard. Refused with `dashboard=False`, because a name needs a dashboard. |
 
 Missing data is treated as not breaching, so a function that is simply not invoked does not fire.
 
@@ -38,7 +38,7 @@ account. Each default keeps the output of 2.4.0: a test asserts that the templat
 | Option | Default | Meaning |
 |---|---|---|
 | `alarm_kinds` | all three: `Errors`, `Throttles`, `Duration` | The kinds to create for every function. Case sensitive. At least one is required: an empty list raises and says so. An unknown kind (`latency`, `errors`) raises and lists the valid kinds. A kind listed twice, or a bare string such as `"Errors"`, raises. Order does not matter; alarms are always created in the order `Errors`, `Throttles`, `Duration`. |
-| `alarm_ids` | `{function name}-{kind}` | A mapping from a kind to its construct id. A string is a suffix, so `{"Throttles": "throttled"}` gives `alpha-throttled`. A callable receives the function name and returns the whole id, so a product can strip a prefix. A kind that is not in `alarm_kinds`, or an unknown kind, raises. A blank id, a non string id, an id used twice or the id `Dashboard` raises naming both users. |
+| `alarm_ids` | `{function name}-{kind}` | A mapping from a kind to its construct id. A string is a suffix, so `{"Throttles": "throttled"}` gives `alpha-throttled`. A callable receives the function name and returns the whole id, so a product can strip a prefix. A kind that is not in `alarm_kinds`, or an unknown kind, raises. A blank id, a non string id, an id used twice or the id `Dashboard` (while the dashboard exists) raises naming both users. |
 | `alarm_name` | none (CloudFormation generates the name) | A function taking the function name and the kind and returning the alarm name. The name must be a string that is not blank, at most 255 characters (the CloudWatch limit) and not used by another alarm of the construct; a collision raises naming both alarms. |
 
 ```python
@@ -72,10 +72,59 @@ replaces the alarm, and a replacement of an alarm with a fixed name fails becaus
 An imported function (`Function.from_function_name`) is identified by its construct id, because it exposes no name at
 synth. Give it its full function name as the construct id when the alarm name function should receive that name. Its
 metrics are also built from the function ARN, so the alarm dimension is a CloudFormation expression, not the literal
-name, and the alarm description is the library's own; neither is an option.
+name, and the alarm description is the library's own unless you pass `alarm_description` (below).
 
 Renaming an alarm that is already deployed makes CloudFormation replace it, and the alarm history starts again. Pass the
 names that are deployed, and compare the `AWS::CloudWatch::Alarm` resources in the diff before deploying.
+
+## Matching a product's own output
+
+Three more options let the construct reproduce the output of a product that already deploys its own alarms. Each
+default keeps the output of 2.5.0: a test asserts that the template built without them, and with each at its default
+value, equals the 2.4.0 template byte for byte.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `alarm_description` | none (the library text `{kind} for the Lambda function {function name}`) | A function taking the function name and the kind, in that order like `alarm_name`, and returning the description. It must be a string that is not blank and has at most 1024 characters (CloudWatch `PutMetricAlarm`, `AlarmDescription`, read 2026-12-11). A value that is not callable raises. Descriptions may repeat. Every description is resolved before any alarm is created. |
+| `dashboard` | `True` | `True` creates the dashboard with the construct id `Dashboard`, as before. `dashboard=False` creates no dashboard, `obs.dashboard` is `None`, `dashboard_name` is refused with it and the id `Dashboard` is free for an alarm. Use it when the product keeps its own dashboard (an API widget, p99 Duration) in its own code; the library offers no widgets builder. A value that is not a boolean raises. |
+| `no_alarms_reason` | none | The one explicit way to create no alarms. A literal text, not blank, on one line with no control character (a newline could forge a second synth line), of at most 200 characters (a library choice: one sentence that fits a synth line). Every function is still validated, `alarms` maps each function name to an empty list, and the reason is printed as a warning in the synth output (`[Warning at /Stack/Obs] ...`), kept in the construct metadata `cdk-auto-platform:no-alarms-reason` and exposed as `obs.no_alarms_reason`. It cannot be combined with `alarm_kinds`, `alarm_ids`, `alarm_name`, `alarm_description` or `alarm_topic`; an empty `alarm_kinds` keeps raising and its message names this option. It may be combined with `dashboard=False`, in which case the construct creates nothing and only records the declaration. |
+
+```python
+LambdaObservability(
+    self,
+    "Default",
+    functions=imported_functions,
+    alarm_kinds=["Errors", "Throttles"],
+    alarm_description=lambda name, kind: f"{kind} alarm for {name}",
+    alarm_topic=topic,
+    dashboard=False,
+)
+
+# An environment with zero alarms by design:
+LambdaObservability(self, "Default", functions=imported_functions, no_alarms_reason="dev: zero alarms, cost decision", dashboard=False)
+```
+
+The warning fails `cdk synth --strict`. Only a stack that passes the reason is affected, and a reason can be copied from
+dev to prod: the library cannot judge that, so the reason is reviewed in the pull request and printed on every synth.
+
+### Adoption recipe and caveats
+
+To adopt the construct with a zero diff against alarms that already exist:
+
+- Use the construct id `Default`. CDK leaves a `Default` path component out of the logical id, so the alarm logical id
+  is the one of an alarm created directly in the stack with the same alarm id. A test pins it. Any other construct id adds
+  a segment and changes every logical id.
+- Import each function from a literal ARN with `Function.from_function_arn`. The `FunctionName` dimension is then the
+  literal name. With `Function.from_function_name` the name is unresolved at synth, so the key (used in ids, names and
+  descriptions) is the construct id of the imported function and the dimension is an expression. A test pins both.
+  The behaviour is documented, not changed, because a change of key would change the logical id of every consumer that
+  imports by name. Build the ARN from literals when the deployed template has literals; a region or account taken from
+  the stack is a deploy time token and makes the dimension an expression.
+- Alarm names are unique per Region in CloudWatch. The library checks the names of its own alarms only, so a clash with
+  an alarm of the product (`api-5xx`, for example) or of a second `LambdaObservability` fails at deploy.
+- A stack whose only content is a construct with `no_alarms_reason` and `dashboard=False` has no resource, and
+  CloudFormation refuses an empty template. That is the caller's stack to fill.
+- Tags set with `Tags.of(stack)` apply to the library alarms like any other; the library adds none.
 
 ## Cost
 
