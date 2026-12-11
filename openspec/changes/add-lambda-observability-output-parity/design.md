@@ -112,7 +112,8 @@ caveat the doc can state).
 
 ### 6. One minor release
 2.5.0 to 2.6.0: new optional parameters, defaults unchanged. The release workflow runs it after the owner approves the
-build; releases stay serialised by the owner. Step 5 of tx-platform stays unticked until a release containing this
+build; releases stay serialised by the owner. It is shared with `add-domain-events-construct-path` (pull request 64):
+both add optional parameters with unchanged defaults, so one minor release carries both, or whichever is approved. Step 5 of tx-platform stays unticked until a release containing this
 change is pinned there.
 
 ## Edge cases the measurement may have missed
