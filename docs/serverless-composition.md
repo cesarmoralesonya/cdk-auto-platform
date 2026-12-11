@@ -70,6 +70,14 @@ Every cell synthesises, passes the auth aspect and creates no CloudFormation exp
 The test also builds the two header keyed variants (`cognito + usage-plan`, `custom-authorizer + usage-plan` with the key
 in a header) under both styles, so the model growing a combination is covered the day it is added there.
 
+### What is proved by fixture only
+
+The synchronous plus Cognito cell (cell 1) is proved by fixture only. No real product stack of that shape is synthesised
+against the library, because xtellaris, the product that would supply one, is read only by decision of the owner (Q10 of
+`docs/discovery/reference-architecture-closure/01-functional.md`, decision E10 of `03-decisions.md`). The test builds the
+cell from the declaration, so it shows the cell synthesises and passes the auth aspect, not that it matches a deployed
+product. A consumer that adopts this cell runs its own `Infra Diff` before trusting it.
+
 ### The six cells and what each costs
 
 Reference workload of `serverless-limits.md`: 100 million requests per month, 1,000,000 monthly active users. These are
