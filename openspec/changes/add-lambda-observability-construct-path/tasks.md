@@ -19,7 +19,7 @@
 - [x] 3.1 Default equality: the fixture with no option, with `"nested"`, and with each 2.6.0 option at its default; verify zero differences against the golden file
 - [x] 3.2 Every resource compared with and without `hand_built` after removing `Metadata`; verify equal, and the logical ids equal with construct id `Default` and with another id
 - [x] 3.3 `openspec validate add-lambda-observability-construct-path --strict --no-interactive` and `openspec validate --all --strict`; verify both are clean
-- [ ] 3.4 (reports produced by independent agents on tree 8705b038: corner-cases/ 16 PASS, security/ 16 PASS, lens appsec; left unticked because this task is the review itself and the parent session ticks it after the merge review) Corner case and security reports under `corner-cases/` and `security/` for 2.1 to 2.4; verify each records PASS and that the reviewer agents actually ran
+- [ ] 3.4 (corner-cases/ holds 16 PASS corner case reports and security/ holds 16 PASS security verdicts, lens appsec, produced by independent agents and bound to tree 8705b038; left unticked because this task is the review itself and the parent session ticks it after the merge review) Corner case and security reports under `corner-cases/` and `security/` for 2.1 to 2.4; verify each records PASS and that the reviewer agents actually ran
 
 ## 4. Cross checks
 
@@ -30,6 +30,6 @@
 ## 5. Release and adoption
 
 - [x] 5.1 Owner approves the design; verify the answers to G1 to G7 are written in the Log
-- [ ] 5.2 One minor release shared with the other pending changes, by the workflow and run by the owner; verify the version appears on PyPI and that this change did not bump `__version__`
-- [ ] 5.3 Fill the Log, merge and archive; verify `openspec validate --all --strict` passes
-- [ ] 5.4 Hand over to tx-platform: pin the release, set `construct_path="hand_built"`, run `scripts/infra_diff.py` with the empty allowlist; verify no path difference remains (the `CDKMetadata` Analytics string stays the product's decision)
+- [x] 5.2 (evidence: tag 2.7.0 exists, `__version__` was 2.6.0 before the bump, PyPI lists 2.7.0, read 2026-12-11; the bump commit e45560f was made by the workflow and tag 2.7.0 points at it) One minor release shared with the other pending changes, by the workflow and run by the owner; verify the version appears on PyPI and that this change did not bump `__version__`
+- [ ] 5.3 (waits for 5.4: archive only after the hand over) Fill the Log, merge and archive; verify `openspec validate --all --strict` passes
+- [ ] 5.4 (owner step in tx-platform, not done by this repository) Hand over to tx-platform: pin the release, set `construct_path="hand_built"`, run `scripts/infra_diff.py` with the empty allowlist; verify no path difference remains (the `CDKMetadata` Analytics string stays the product's decision)
