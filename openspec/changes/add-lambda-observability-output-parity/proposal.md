@@ -51,8 +51,7 @@ capability so the two archive in any order.
 - Fixing the key of an imported function. It is documented, not changed (design decision 5).
 - The three non function alarms `api-5xx`, `passphrase-spray` and `api-latency`: they stay product code.
 - New alarm kinds, tag handling, OK actions, composite alarms.
-- Building any code in this pull request. This pull request holds the change artifacts only; the owner approves the
-  design first.
+- The release itself: the version bump to 2.6.0 and the publish are done by the release workflow, not by the build.
 
 ## Consumer risk
 
@@ -69,4 +68,4 @@ fixture in this change reproduces the measured product shape so the diff is pred
 2.5.0, which already holds `alarm_kinds`, `alarm_ids` and `alarm_name` from `add-lambda-observability-options`. That
 change is still unarchived (its 4.1 and 4.2 are open); archiving order does not matter.
 
-Ready: no. Draft: waits for the owner to answer the questions at the end of the design.
+Ready: yes. The owner approved Gate B on 2026-12-11 with every recommendation of the design.
