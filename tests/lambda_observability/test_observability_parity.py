@@ -118,7 +118,7 @@ def _product_stack(use_library, tags=True):
 # Requirement: Defaults keep the 2.5.0 output
 
 
-def test_default_template_equals_the_2_5_0_template():
+def test_default_template_equals_the_golden_file_of_the_published_output():
     assert_matches_snapshot(Template.from_stack(_fixture()).to_json(), "lambda_observability_2_4_0")
 
 
@@ -338,12 +338,14 @@ def test_empty_kinds_are_still_refused_and_the_message_names_the_option(empty):
     assert "At least one alarm kind is required" in str(err.value)
 
 
-@pytest.mark.parametrize("bad", ["", "   ", "\t\n", "x" * 201, 5, b"reason", ["reason"]])
+@pytest.mark.parametrize(
+    "bad", ["", "   ", "\t\n", "line one\nline two", "bell\x07", "x" * 201, 5, b"reason", ["reason"]]
+)
 def test_an_invalid_reason_raises_and_says_what_a_valid_one_is(bad):
     stack = Stack(App(), "S")
     with pytest.raises(ValueError, match="no_alarms_reason") as err:
         LambdaObservability(stack, "Obs", functions=[_fn(stack, "alpha")], no_alarms_reason=bad)
-    assert "200" in str(err.value)
+    assert "200" in str(err.value) or "printable" in str(err.value)
 
 
 def test_a_reason_of_exactly_200_characters_is_accepted():
@@ -470,35 +472,20 @@ def test_an_imported_function_by_literal_arn_has_a_literal_dimension():
     assert alarm["Properties"]["Dimensions"] == [{"Name": "FunctionName", "Value": "tx-literal"}]
 
 
-# An alarm id that leaves an empty logical id
+# Behaviour of 2.5.0 that stays: Default under Default still synthesises
 
 
-def test_default_under_default_is_refused_before_any_alarm_exists():
-    stack = Stack(App(), "S")
-    with pytest.raises(ValueError, match="logical id") as err:
-        LambdaObservability(
-            stack,
-            "Default",
-            functions=[_imported(stack, "tx-auth")],
-            alarm_kinds=["Errors"],
-            alarm_ids={"Errors": lambda n: "Default"},
-            dashboard=False,
-        )
-    assert "Default" in str(err.value)
-    assert _tree_alarms(stack) == []
-
-
-def test_default_alarm_id_is_fine_under_another_construct_id():
+def test_default_under_default_still_synthesises_with_the_logical_id_resource():
     stack = Stack(App(), "S")
     LambdaObservability(
         stack,
-        "Obs",
+        "Default",
         functions=[_imported(stack, "tx-auth")],
         alarm_kinds=["Errors"],
         alarm_ids={"Errors": lambda n: "Default"},
         dashboard=False,
     )
-    assert len(_alarms(stack)) == 1
+    assert list(_alarms(stack)) == ["Resource"]
 
 
 # Fixture of the measured product shape

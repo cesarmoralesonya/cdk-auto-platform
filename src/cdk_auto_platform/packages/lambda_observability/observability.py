@@ -1,6 +1,6 @@
 from typing import Callable, Collection, Mapping, Optional, Sequence, Union
 
-from aws_cdk import Annotations, Duration, Stack, Token
+from aws_cdk import Annotations, Duration, Token
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_lambda as lambda_
@@ -26,9 +26,6 @@ MAX_NO_ALARMS_REASON_LENGTH = 200
 
 #: The metadata entry that records why a construct creates no alarms.
 NO_ALARMS_METADATA = "cdk-auto-platform:no-alarms-reason"
-
-#: CDK leaves this path component out of a logical id.
-HIDDEN_COMPONENT = "Default"
 
 AlarmId = Union[str, Callable[[str], str]]
 
@@ -168,6 +165,11 @@ def _check_reason(reason, conflicts: Mapping[str, bool]) -> None:
             f"no_alarms_reason must be a literal, non blank text of at most {MAX_NO_ALARMS_REASON_LENGTH} "
             f"characters that says why no alarm is created, got {shown}."
         )
+    if not reason.isprintable():
+        raise ValueError(
+            "no_alarms_reason must be one line of printable characters: a newline or another control character "
+            "could forge a second line in the synth output. Remove it."
+        )
     if len(reason) > MAX_NO_ALARMS_REASON_LENGTH:
         raise ValueError(
             f"no_alarms_reason has {len(reason)} characters; the most allowed is {MAX_NO_ALARMS_REASON_LENGTH}. "
@@ -191,19 +193,7 @@ def _check_dashboard_and_reason(dashboard, dashboard_name, reason, conflicts: Ma
         _check_reason(reason, conflicts)
 
 
-def _check_logical_id(construct: Construct, cid: str, key: str, kind: str) -> None:
-    """Refuse an id that CDK would turn into an empty logical id: every path component below the stack is hidden."""
-    start = len(Stack.of(construct).node.path)
-    below = construct.node.path[start:].strip("/").split("/") + [cid]
-    if all(part == HIDDEN_COMPONENT for part in below):
-        raise ValueError(
-            f"The alarm id '{cid}' of {key}/{kind} under the construct id '{construct.node.id}' leaves an empty "
-            f"CloudFormation logical id, because CDK drops every '{HIDDEN_COMPONENT}' path component. "
-            f"Give the alarm an id other than '{HIDDEN_COMPONENT}'."
-        )
-
-
-def _plan(construct, keys, kinds, alarm_ids, alarm_name, alarm_description, dashboard) -> dict:
+def _plan(keys, kinds, alarm_ids, alarm_name, alarm_description, dashboard) -> dict:
     """Resolve every id, name and description before anything is created, so a refusal leaves no partial tree."""
     if alarm_name is not None and not callable(alarm_name):
         raise ValueError(
@@ -224,7 +214,6 @@ def _plan(construct, keys, kinds, alarm_ids, alarm_name, alarm_description, dash
                 raise ValueError(
                     f"Construct id '{cid}' is used by {ids[cid]} and by {key}/{kind}. Give each alarm its own id."
                 )
-            _check_logical_id(construct, cid, key, kind)
             ids[cid] = f"{key}/{kind}"
             description = f"{kind} for the Lambda function {key}"
             if alarm_description is not None:
@@ -297,7 +286,7 @@ class LambdaObservability(Construct):
         kinds = () if no_alarms_reason is not None else _kinds(alarm_kinds)
         alarm_ids = alarm_ids or {}
         _check_ids(alarm_ids, kinds)
-        plan = _plan(self, keys, kinds, alarm_ids, alarm_name, alarm_description, dashboard)
+        plan = _plan(keys, kinds, alarm_ids, alarm_name, alarm_description, dashboard)
         self.no_alarms_reason: Optional[str] = no_alarms_reason
         self.dashboard: Optional[cloudwatch.Dashboard] = None
         self.alarms: dict[str, list[cloudwatch.Alarm]] = {}

@@ -119,7 +119,7 @@ change is pinned there.
 
 | # | Edge case | Handling |
 | --- | --- | --- |
-| 1 | Alarm id collisions: two kinds or functions resolving to one construct id, an id equal to `Dashboard` while the dashboard exists, an id equal to `Default` | The first two are already refused by `_plan`. `Dashboard` stays reserved only while the dashboard exists (decision 3). An alarm id `Default` under the construct id `Default` leaves an empty id and CDK raises its own error; a library refusal with a clear message is added in task 2.4 |
+| 1 | Alarm id collisions: two kinds or functions resolving to one construct id, an id equal to `Dashboard` while the dashboard exists, an id equal to `Default` | The first two are already refused by `_plan`. `Dashboard` stays reserved only while the dashboard exists (decision 3). An alarm id `Default` under the construct id `Default` leaves an empty id and CDK raises its own error; not refused: 2.5.0 accepts it (task 2.4 was removed, see the Log) and a test pins that |
 | 2 | Alarm name collisions with product alarms (`api-5xx`, `passphrase-spray`, `api-latency`) or with a second `LambdaObservability` | The library checks one construct only; CloudWatch alarm names are unique per Region, so a clash fails at deploy. Documented; the fixture includes the three product alarms to prove no id or name clash with the measured shape |
 | 3 | Tags: stack-level `Tags.of()` apply to library alarms like product ones; the dashboard resource takes no tags | Task 4.3 compares the `Tags` property of the 104 alarms in the fixture; the library adds none itself |
 | 4 | Literal ARN with a deploy time token (region or account from the stack) makes the dimension an expression, not a literal | Documented in the adoption recipe: build the ARN from literals when the product's template has literals |
@@ -195,9 +195,13 @@ Draft. Entries are added while the build runs; each task writes what it taught t
 - 2026-12-11, `empty alarm_ids` counts as given: the mode refuses `alarm_ids={}` and `alarm_kinds=[]` too (the test is
   `is not None`), so a filter that matched nothing cannot slip in next to a reason. The design said "refuses to
   combine"; this pins that an empty value is still a value.
-- 2026-12-11, empty logical id (task 2.4): CDK also drops the `Resource` component, so the empty id arises when the
-  path below the stack is only `Default` components. The check compares the whole path between the stack and the alarm
-  id, not only the two ids, so a nested scope that is not `Default` is accepted.
+- 2026-12-11, task 2.4 removed: the independent security review measured that origin/main accepts the construct id
+  `Default` with the alarm id `Default` and synthesises an alarm with the logical id `Resource` (CDK hides `Default` but
+  not the L1 child `Resource`). The refusal would have broken the rule that defaults keep 2.5.0 behaviour and its message
+  was false, so it was removed with its tests, and a test pins the 2.5.0 behaviour. The design said the id leaves an empty
+  logical id; the measurement says it does not.
+- 2026-12-11, `no_alarms_reason` refuses control characters (`str.isprintable()` is false): a newline could forge a
+  second line in the synth output. Fail closed, inside the approved spirit of decision 4.
 - 2026-12-11, matrix (task 4.2): the whole suite passes on aws-cdk-lib 2.278.0 (1239 passed) and on 2.235.1 (1236
   passed, 3 failed). The 3 failures are the same 3 as on the unchanged main (measured before the first edit):
   `test_an_authorizer_function_built_in_another_stack_is_refused_not_exported`,

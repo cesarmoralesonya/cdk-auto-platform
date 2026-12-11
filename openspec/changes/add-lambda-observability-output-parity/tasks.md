@@ -8,7 +8,7 @@
 - [x] 2.1 `alarm_description` with validation inside `_plan` (depends: 1.1); verify the description scenarios pass and a refusal leaves no alarm in the tree
 - [x] 2.2 `dashboard` flag, `dashboard=None`, the `Dashboard` id released, `dashboard_name` refused with it (depends: 1.1); verify the dashboard scenarios pass
 - [x] 2.3 `no_alarms_reason` with its refusals, the warning annotation, the metadata and the attribute; `alarm_kinds=[]` message names it (depends: 2.1, 2.2); verify the no-alarms scenarios and that `Annotations.from_stack` holds the reason
-- [x] 2.4 Refuse an alarm id that leaves an empty logical id (`Default` under `Default`) with a clear message (depends: 1.1); verify it raises before any alarm exists
+- [x] 2.4 Removed, not built: the refusal of an alarm id `Default` under the construct id `Default` was dropped because origin/main accepts that configuration (logical id `Resource`) and a refusal would break the rule that defaults keep 2.5.0 behaviour; a test pins the 2.5.0 behaviour instead (see the Log)
 - [x] 2.5 Tests that pin the caveats: construct id `Default` adds no segment, imported by name is keyed by construct id, imported by literal ARN has a literal dimension (depends: 1.2); verify they pass on the unchanged keying code
 
 ## 3. Documentation
