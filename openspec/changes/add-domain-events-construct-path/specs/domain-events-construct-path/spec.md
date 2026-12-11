@@ -46,7 +46,7 @@
 - **THEN** the two sets of resources are equal
 
 #### Scenario: An id without its pin
-- **WHEN** `topic_construct_id`, `construct_ids.queue`, `construct_ids.dead_letter_queue`, `construct_ids.subscription` or `construct_ids.event_source_mapping` is set while the matching logical id (`topic_logical_id`, `ids.queue` and `ids.queue_policy`, `ids.dead_letter_queue` and, when that policy exists, `ids.dead_letter_queue_policy`, `ids.subscription`, `ids.event_source_mapping`) is not pinned
+- **WHEN** `topic_construct_id`, `construct_ids.queue`, `construct_ids.dead_letter_queue`, `construct_ids.subscription` or `construct_ids.event_source_mapping` is set while the matching logical id (`topic_logical_id`, `ids.queue`, `ids.queue_policy` and `ids.subscription`, `ids.dead_letter_queue` and, when that policy exists, `ids.dead_letter_queue_policy`, `ids.subscription`, `ids.event_source_mapping`) is not pinned
 - **THEN** construction raises naming the construct id and the pin to add, because the logical id would change
 
 #### Scenario: Topic id with the topic policy

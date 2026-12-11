@@ -68,4 +68,4 @@ narrow set.
 
 2.5.0. The unarchived `add-domain-events-adoption-options` is already in 2.5.0; archiving order does not matter.
 
-Ready: no. Draft: waits for the owner to answer the questions at the end of the design.
+Ready: built. Gate B approved on 2026-12-11 with every recommendation (see the Log of the design).

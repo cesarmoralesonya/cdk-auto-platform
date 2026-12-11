@@ -45,6 +45,9 @@ is retried.
 | `display_name` | none | The topic `DisplayName`, for example `iam domain events`. A non blank string; left out of the template when not given. |
 | `tls_only_policies` | true | `False` removes the deny statements for plain HTTP: the topic policy and the dead letter queue policy disappear and the consumer queue policy keeps only the SNS allow statement. Migration aid, see below. |
 | `sqs_managed_encryption` | true | `False` leaves a queue without a key unencrypted and omits `SqsManagedSseEnabled`. A KMS key, when given, still encrypts. Migration aid, see below. |
+| `construct_path` | `"nested"` | `"hand_built"` reports every resource the construct owns without the `<id>` level in `Metadata.aws:cdk:path`. Migration aid, see "Matching a hand built layout". Also accepts `DomainEventsConstructPath`. |
+| `topic_construct_id` | `Topic` | The construct id of the topic inside the construct. Needs `topic_logical_id` and `tls_only_policies=False`. |
+| `poller_grant` | `"narrow"` | What `connect` grants the function on its queue: `"narrow"` (three actions) or `"cdk_consume_messages"` (what `queue.grant_consume_messages` renders, five actions). Migration aid, see below. Also accepts `DomainEventsPollerGrant`. |
 | `encryption_key` | SQS managed key | Key for every queue that has no key of its own. |
 | `dead_letter_alarm` | none (no alarm) | A `DeadLetterAlarmSpec` creates one depth alarm per dead letter queue. |
 
@@ -67,6 +70,7 @@ is retried.
 | `raw_message_delivery` | false | Delivers the message body without the SNS envelope. |
 | `max_batching_window` | none | Seconds Lambda gathers records before it invokes, 0 to 300, as `MaximumBatchingWindowInSeconds` of the mapping. An integer; out of range raises naming the field. |
 | `ids` | none | `ConsumerIds`: logical ids of the queue, dead letter queue, their queue policies, the subscription, the mapping and the alarm. |
+| `construct_ids` | none | `ConsumerConstructIds`: the construct ids of the queue (`{name}Queue`), dead letter queue (`{name}DeadLetterQueue`), subscription (`Subscription`, a child of the queue) and event source mapping (`{name}Mapping`, a child of the function). Each stated id needs its logical ids pinned in `ids`, see below. |
 
 `DeadLetterAlarmSpec`: `threshold` (default 1), `evaluation_periods` (default 1), `period` (default 5 minutes),
 `alarm_topic` (default none: the alarm only changes state). The metric is `ApproximateNumberOfMessagesVisible` of the
@@ -82,7 +86,7 @@ that has been idle (source 6: metrics are emitted only while the queue is active
 | Subscription order | Each subscription depends on its queue policy (`DependsOn`), so SNS never subscribes before the queue accepts it. Always on; consumers see one added `DependsOn` line per subscription, no replacement. |
 | Who may publish | Nothing. The package adds no `sns:Publish` grant and no allow statement on the topic policy. The adopter grants it to each publisher, with the narrowest resource, `topic.topic_arn`. |
 | Who may send to a queue | Only SNS, only for the topic of the package (`aws:SourceArn`). |
-| Who may read a queue | The function given to `connect`, with `sqs:ReceiveMessage`, `sqs:DeleteMessage` and `sqs:GetQueueAttributes` on that queue, which is what the Lambda poller calls. With a key, also `kms:Decrypt` on it. Nothing on the dead letter queue. |
+| Who may read a queue | The function given to `connect`, with `sqs:ReceiveMessage`, `sqs:DeleteMessage` and `sqs:GetQueueAttributes` on that queue, which is what the Lambda poller calls (source 9). With a key, also `kms:Decrypt` on it. Nothing on the dead letter queue. `poller_grant="cdk_consume_messages"` adds `sqs:ChangeMessageVisibility` and `sqs:GetQueueUrl` on the same queue, see below. |
 | Key policy | With a given key the package adds one statement: SNS may `kms:Decrypt` and `kms:GenerateDataKey` for messages of this account (`aws:SourceAccount`). The queue ARN would be tighter but makes the key policy and the queue depend on each other. A key from another stack or imported cannot be edited by CDK: add the statement to it yourself. |
 | Exports | None. Place the function in the stack of the queue, or read the queue by name; a direct reference across stacks makes CDK add an export, which the serverless layout refuses. |
 
@@ -96,8 +100,64 @@ package with no template change, then turn hardening on in a pull request of its
 the 2.4.0 output. Passing false is visible in the consumer template diff and weakens that consumer: plain HTTP
 requests are no longer denied and a queue without a key is not encrypted at rest. Remove the flags once hardening is on.
 `ids.dead_letter_queue_policy` needs `tls_only_policies=True`, because that policy is the TLS only one; setting both
-raises. The narrower poller grant (decision E7) has no option: nothing under `src/` of the first adopter calls
-`ChangeMessageVisibility` or `GetQueueUrl`.
+raises.
+
+## The poller grant is a migration aid too
+
+Decision E7 accepted the narrower poller grant (three actions) as "the one" accepted difference of an adoption. The
+measurement of library 2.5.0 against the first adopter showed that was not one difference: the adopter's role policies
+come from `queue.grant_consume_messages`, which adds `sqs:ChangeMessageVisibility` and `sqs:GetQueueUrl`, so each of the
+16 consumer role policies per stack differs, and the infra diff allowlist matches one exact (stack, logical id) pair per
+entry. The owner reopened E7 on 2026-12-11 and chose option A: `poller_grant="cdk_consume_messages"` calls
+`queue.grant_consume_messages(function)`, so the statement equals the adopter's, action for action and in CDK's order,
+and a CDK change shows up as a failing equality test instead of silent drift. The default stays `"narrow"`.
+
+Which actions the poller needs (read on 2026-12-11, source 9): the AWS managed policy
+`AWSLambdaSQSQueueExecutionRole` (version v1, edited June 14, 2018) lists `sqs:ReceiveMessage`,
+`sqs:DeleteMessage` and `sqs:GetQueueAttributes` and no other `sqs:` action; the Lambda page adds `kms:Decrypt` for an
+encrypted queue (source 4). `sqs:ChangeMessageVisibility` and `sqs:GetQueueUrl` appear in neither, so the narrow set is
+what AWS documents for the poller. AWS documents neither extra action as a poller need; both are scoped to the consumer's own
+queue ARN and equal what the adopter has already deployed. With a key, `grant_consume_messages` also grants decrypt, so
+`connect` does not call `grant_decrypt` a second time and the policy holds one `kms:Decrypt` statement under either value.
+`cdk_consume_messages` is a migration aid only: remove it from the consumer's call in its own hardening pull request, the one that sets `narrow` again, as soon as the adoption is deployed and the diff is clean.
+The product removes the flag in its own hardening pull request, where narrowing the grant is a visible diff of 16
+policies per stack, the same pattern as the two flags above. The library keeps the option, because removing a published
+option is a breaking change.
+
+## Matching a hand built layout
+
+`construct_path="hand_built"` and the stated construct ids exist so a product that wrote its resources by hand
+(`sns.Topic`, `sqs.Queue`, `SqsSubscription`, `SqsEventSource` in its own scope) can adopt the package and see no
+difference in `Metadata.aws:cdk:path`, which its infra diff compares. Measured on 2026-12-11 against the first adopter
+(dev; prod has the same shape): 84 path differences per environment, 68 in nested resources (16 queues, 16 dead letter
+queues, 16 queue policies, 16 subscriptions, 4 topics) that differ by the `<id>` level and by the child construct id, and
+16 event source mappings that differ only by the child id under the function (`SqsEventSource:<unique id of the queue>`
+against `{name}Mapping`).
+
+| Option | What it does |
+|---|---|
+| `construct_path="hand_built"` | An aspect rewrites `Metadata.aws:cdk:path` of every resource under the construct, including ones added after construction (the queue `Policy` child appears on first use), so `<id>/Topic/Resource` reads `Topic/Resource`. It writes a path only where CDK already wrote one: with path metadata off the template has no `Metadata`. It changes no logical id, property or grant. |
+| `topic_construct_id`, `ConsumerSpec.construct_ids` | Real construct ids of the tree, not a metadata rewrite, because the logical id of an unpinned resource and the child path derive from them. Defaults are the 2.5.0 ids. |
+
+Refusals (fail closed):
+
+- An unknown `construct_path` or `poller_grant` raises, naming both accepted values.
+- A stated construct id needs its logical ids pinned, because the logical id derives from the path and a changed logical
+  id replaces the resource: `queue` needs `ids.queue`, `ids.queue_policy` and `ids.subscription` (the subscription is a
+  child of the queue, so its logical id changes with it); `dead_letter_queue` needs `ids.dead_letter_queue` and, while
+  the TLS policy exists, `ids.dead_letter_queue_policy`; `subscription` needs `ids.subscription`; `event_source_mapping`
+  needs `ids.event_source_mapping`; `topic_construct_id` needs `topic_logical_id` and `tls_only_policies=False`, because
+  the topic policy has no pin. A construct id must be a non blank string without `/`.
+- Two stated ids that collide inside one `DomainEvents`, or a mapping id already present on the function, raise at
+  construction.
+- With `hand_built`, synth fails when another construct or another `hand_built` `DomainEvents` in the same scope reports
+  the same path, naming the path and both owners. A product with several instances in one stack (the measured one has
+  four, one per producer domain) gives each its own `topic_construct_id` and its own consumer construct ids.
+
+The mapping id embeds the unique id of the adopter's queue (an opaque suffix the library cannot derive), so the adopter
+states it as a literal; a typo shows as a path difference in the infra diff, never as a resource change, because the
+logical id is pinned. The tests prove the library paths equal a stack written with the CDK helpers, row by row, for 16
+consumers over four producers.
 
 ## Adopting with a zero diff
 
@@ -115,7 +175,8 @@ Run the synth diff of your stack before and after, and expect no resource change
 
 ## IAM simulation (the owner runs these)
 
-Replace the ARNs with the deployed ones. `ROLE` is the execution role of the consumer function.
+Replace the ARNs with the deployed ones. `ROLE` is the execution role of the consumer function. The commands apply to
+both values of `poller_grant`; with `cdk_consume_messages` also run the extra check after the three below.
 
 ```bash
 # Allowed: the three actions on the consumer queue
@@ -134,7 +195,17 @@ aws iam simulate-principal-policy --policy-source-arn "$ROLE" \
 
 Expected: the first command prints `allowed` three times; every row of the other two prints `implicitDeny`.
 
-The options of this section do not change the publisher or the poller grants. The commands that prove it, for a
+```bash
+# poller_grant="cdk_consume_messages" only: the two extra actions are allowed on the queue and denied on the dead letter queue
+aws iam simulate-principal-policy --policy-source-arn "$ROLE" \
+  --action-names sqs:ChangeMessageVisibility sqs:GetQueueUrl \
+  --resource-arns "$QUEUE_ARN" "$DLQ_ARN" --query 'EvaluationResults[].[EvalActionName,EvalResourceName,EvalDecision]' --output table
+```
+
+Expected: `allowed` for both actions on the queue and `implicitDeny` for both on the dead letter queue. With `narrow`
+all four rows print `implicitDeny`.
+
+The hardening options do not change the publisher or the poller grants. The commands that prove it, for a
 publisher role and for the poller, are in `openspec/changes/add-domain-events-adoption-options/iam-simulation.md`.
 
 ## Sources (read on 2026-12-10)
@@ -150,3 +221,4 @@ publisher role and for the poller, are in `openspec/changes/add-domain-events-ad
 
 Sources 1 to 6 and 8 were read from the pages on the date above. The 64 KB figure of source 7 was not re-read in this
 change; check it before relying on it.
+9. AWS managed policy `AWSLambdaSQSQueueExecutionRole`, version v1: `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes` and the CloudWatch Logs actions, read on 2026-12-11: https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSLambdaSQSQueueExecutionRole.html
