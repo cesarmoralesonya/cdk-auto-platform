@@ -32,7 +32,29 @@
   test compares every policy with and without the option and checks `include_public_key=False` still omits
   `kms:GetPublicKey`.
 
+- **A named method `grant_sign_and_verify`, not a flag on the existing grants.** Both halves in one statement is a
+  different custody decision from either grant, so it gets its own name an auditor can search for to list every
+  principal holding both. It adds exactly the two actions, nothing else. Rejected: `grant_sign(grantee, also_verify=True)`
+  or a `grant_verify` flag, because the existing call sites would then read as single purpose while holding both, and the
+  separate grants must stay as they are. Rejected: consumers calling `key.key.grant(...)` themselves (the #508
+  workaround), because it bypasses the spec aware action choice (`GenerateMac` against `Sign`) and is invisible to a
+  search for the named method.
+- **`kms:GetPublicKey` only when asked, and it is refused where it cannot apply.** `include_public_key` defaults to
+  `False` (the consumer holds exactly Sign and Verify); `True` adds it to the same single statement. A non boolean value
+  and `True` on an HMAC key (no public key) raise `ValueError` saying what to do. Rejected: always including it, which
+  would widen the combined grant beyond Sign and Verify, and silently ignoring it on HMAC, which hides a mistaken call.
+- **Combined plus a separate `grant_verify` on one principal.** Effective actions are the union of what each call asked
+  for: nothing is widened and no statement repeats an action, but the policy carries the verify action in two
+  statements. Rejected: tracking grantees inside `SplitKey` to merge or skip the second grant, because it needs identity
+  of principals across calls, changes what `grant_verify` renders depending on call order, and the redundancy is
+  harmless; a consumer who wants one statement calls only `grant_sign_and_verify`.
+
 ## Log
+
+- 2026-12-11: scope extended by the owner (via the orchestrating session) with the combined grant after
+  iden-q-tx-platform#508 found the two statement difference on four roles. The change keeps the folder name
+  `split-key-construct-path` although it now covers the combined grant as well as the path; renaming would orphan the
+  references already made to it.
 
 - 2026-12-11: written from the measurement in iden-q/iden-q-tx-platform#509. The consumer's real stacks were not
   synthesised here; the equality evidence is a hand built `kms.Key` of the same spec, alias, description and ids.

@@ -1,13 +1,16 @@
 ## 1. Tests first
 
-- [x] 1.1 Failing tests for the five requirements, including the default pinned with path metadata on
+- [x] 1.1 Failing tests for the requirements, including the default pinned with path metadata on
 - [x] 1.2 The reference fixture: HMAC_256 and ML_DSA_44 against a hand built `kms.Key`, `Metadata` included
+
+- [x] 1.3 Failing tests for the combined grant requirement
 
 ## 2. Implementation
 
 - [x] 2.1 `SplitKeyConstructPath` and the `construct_path` argument with its validation
 - [x] 2.2 The collision validation at synth
-- [x] 2.3 Docs in `docs/split-key.md`
+- [x] 2.3 `grant_sign_and_verify`
+- [x] 2.4 Docs in `docs/split-key.md`
 
 ## 3. Verify
 

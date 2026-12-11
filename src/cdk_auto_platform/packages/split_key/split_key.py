@@ -198,3 +198,26 @@ class SplitKey(Construct):
         else:
             actions = ["kms:Verify", "kms:GetPublicKey"] if include_public_key else ["kms:Verify"]
         return iam.Grant.add_to_principal(grantee=grantee, actions=actions, resource_arns=[self.key.key_arn])
+
+    def grant_sign_and_verify(self, grantee: iam.IGrantable, *, include_public_key: bool = False) -> iam.Grant:
+        """Grant the sign and the verify half to one principal as a single policy statement.
+
+        This is the explicit way to give one principal both halves, so every holder of both is a call to this method an
+        auditor can grep for. The statement carries exactly ``kms:Sign`` and ``kms:Verify`` (``kms:GenerateMac`` and
+        ``kms:VerifyMac`` on an HMAC key). ``kms:GetPublicKey`` is added only with ``include_public_key=True``, which an
+        HMAC key refuses because it has no public key. ``grant_sign`` and ``grant_verify`` are unchanged and remain the
+        default. Calling this and ``grant_verify`` for one principal never grants an action neither asked for, but the
+        policy then carries the verify action in two statements.
+        """
+        if not isinstance(include_public_key, bool):
+            raise ValueError(f"SplitKey include_public_key must be True or False, got {include_public_key!r}.")
+        if self.spec.is_mac:
+            if include_public_key:
+                raise ValueError(
+                    "SplitKey include_public_key=True is not valid on an HMAC key, which has no public key: "
+                    "drop include_public_key."
+                )
+            actions = ["kms:GenerateMac", "kms:VerifyMac"]
+        else:
+            actions = ["kms:Sign", "kms:Verify"] + (["kms:GetPublicKey"] if include_public_key else [])
+        return iam.Grant.add_to_principal(grantee=grantee, actions=actions, resource_arns=[self.key.key_arn])

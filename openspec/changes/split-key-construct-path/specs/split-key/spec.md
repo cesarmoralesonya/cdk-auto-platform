@@ -58,3 +58,26 @@ With `construct_path="hand_built"` and the 2.4.0 options, `SplitKey` SHALL rende
 #### Scenario: Equality with the reference fixture
 - **WHEN** a `SplitKey` (HMAC_256 and ML_DSA_44 fixtures, alias, description, retain, both ids pinned, rotation and pending window `None`) is synthesised next to a `kms.Key` with the same construct id and ids
 - **THEN** the two sets of resources, `Metadata` included, are equal
+
+### Requirement: Sign and verify can be granted to one principal as one statement
+`SplitKey` SHALL offer `grant_sign_and_verify`, an explicit named grant of exactly the sign and verify actions in one policy statement, and SHALL leave `grant_sign` and `grant_verify` as they are.
+
+#### Scenario: One statement with exactly two actions
+- **WHEN** `grant_sign_and_verify(role)` is called on an `ML_DSA_44` key, and on an `HMAC_256` key
+- **THEN** the role policy has one statement, scoped to the key ARN, with exactly `kms:Sign` and `kms:Verify` (`kms:GenerateMac` and `kms:VerifyMac` for HMAC), and it equals what the underlying key's `grant` renders for the same actions
+
+#### Scenario: Separate grants unchanged
+- **WHEN** `grant_sign`, `grant_verify` and `grant_verify(include_public_key=False)` are called, with and without a `grant_sign_and_verify` for another principal
+- **THEN** each of those principals has the statements it had in 2.4.0, and the default template is the 2.4.0 one
+
+#### Scenario: Combined plus separate verify does not widen
+- **WHEN** one principal receives `grant_sign_and_verify` and then `grant_verify` (with or without `include_public_key=False`)
+- **THEN** its effective actions are exactly the union of what the two calls asked for, and no statement repeats an action
+
+#### Scenario: The public key only when asked
+- **WHEN** `grant_sign_and_verify` is called without `include_public_key`, and with `include_public_key=True`
+- **THEN** the first has no `kms:GetPublicKey`, and the second has it in the same single statement
+
+#### Scenario: A grant that would exceed Sign and Verify is refused
+- **WHEN** `include_public_key` is not a boolean, or is `True` on an HMAC key
+- **THEN** a `ValueError` names `include_public_key` and what to do

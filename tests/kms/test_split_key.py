@@ -542,3 +542,118 @@ def test_verify_without_public_key_has_no_get_public_key_with_the_option():
     key.grant_verify(role(stack, "Narrow"), include_public_key=False)
     assert actions_of(Template.from_stack(stack), "Narrow") == {"kms:Verify"}
     assert "kms:GetPublicKey" not in json.dumps(resources(stack))
+
+
+# Requirement: sign and verify can be granted to one principal as one statement
+def statements_of(template: Template, role_logical_prefix: str) -> list[dict]:
+    out = []
+    for policy in template.find_resources("AWS::IAM::Policy").values():
+        if role_logical_prefix in json.dumps(policy["Properties"]["Roles"]):
+            out.extend(policy["Properties"]["PolicyDocument"]["Statement"])
+    return out
+
+
+def as_list(value) -> list:
+    return value if isinstance(value, list) else [value]
+
+
+@pytest.mark.parametrize(
+    "spec,expected",
+    [
+        ("ML_DSA_44", ["kms:Sign", "kms:Verify"]),
+        ("RSA_2048", ["kms:Sign", "kms:Verify"]),
+        ("HMAC_256", ["kms:GenerateMac", "kms:VerifyMac"]),
+    ],
+)
+def test_combined_grant_is_one_statement_with_exactly_the_two_actions(spec, expected):
+    stack = new_stack()
+    SplitKey(stack, "K", spec=spec).grant_sign_and_verify(role(stack, "Both"))
+    statements = statements_of(Template.from_stack(stack), "Both")
+    assert len(statements) == 1
+    assert as_list(statements[0]["Action"]) == expected
+    assert statements[0]["Effect"] == "Allow"
+    assert statements[0]["Resource"] != "*"
+
+
+def test_combined_grant_equals_the_grant_of_the_underlying_key():
+    mine, theirs = new_stack(), new_stack()
+    SplitKey(mine, "K", spec="ML_DSA_44", logical_id="SameId").grant_sign_and_verify(role(mine, "Both"))
+    hand = kms.Key(theirs, "Hand", key_spec=kms.KeySpec.ML_DSA_44, key_usage=kms.KeyUsage.SIGN_VERIFY)
+    hand.node.default_child.override_logical_id("SameId")
+    hand.grant(role(theirs, "Both"), "kms:Sign", "kms:Verify")
+    assert statements_of(Template.from_stack(mine), "Both") == statements_of(Template.from_stack(theirs), "Both")
+
+
+def test_combined_grant_adds_no_public_key_unless_asked_and_stays_one_statement():
+    stack = new_stack()
+    key = SplitKey(stack, "K", spec="ML_DSA_44")
+    key.grant_sign_and_verify(role(stack, "Plain"))
+    key.grant_sign_and_verify(role(stack, "Asked"), include_public_key=True)
+    t = Template.from_stack(stack)
+    assert "kms:GetPublicKey" not in actions_of(t, "Plain")
+    assert actions_of(t, "Asked") == {"kms:Sign", "kms:Verify", "kms:GetPublicKey"}
+    assert len(statements_of(t, "Asked")) == 1
+
+
+@pytest.mark.parametrize("bad", [1, "yes", None])
+def test_combined_grant_refuses_a_non_boolean_public_key_flag(bad):
+    stack = new_stack()
+    with pytest.raises(ValueError, match="include_public_key"):
+        SplitKey(stack, "K", spec="ML_DSA_44").grant_sign_and_verify(role(stack, "R"), include_public_key=bad)
+
+
+def test_combined_grant_refuses_a_public_key_on_a_mac_key():
+    stack = new_stack()
+    with pytest.raises(ValueError, match="HMAC"):
+        SplitKey(stack, "K", spec="HMAC_256").grant_sign_and_verify(role(stack, "R"), include_public_key=True)
+
+
+def test_separate_grants_render_as_they_did_in_2_4_0():
+    stack = new_stack()
+    key = SplitKey(stack, "K", spec="ML_DSA_44")
+    key.grant_sign(role(stack, "Signer"))
+    key.grant_verify(role(stack, "Verifier"))
+    key.grant_verify(role(stack, "Narrow"), include_public_key=False)
+    t = Template.from_stack(stack)
+    assert [as_list(s["Action"]) for s in statements_of(t, "Signer")] == [["kms:Sign"]]
+    assert [as_list(s["Action"]) for s in statements_of(t, "Verifier")] == [["kms:Verify", "kms:GetPublicKey"]]
+    assert [as_list(s["Action"]) for s in statements_of(t, "Narrow")] == [["kms:Verify"]]
+
+
+def test_calling_the_combined_grant_leaves_other_principals_untouched():
+    def render(with_combined: bool):
+        stack = new_stack()
+        key = SplitKey(stack, "K", spec="ML_DSA_44")
+        key.grant_sign(role(stack, "Signer"))
+        key.grant_verify(role(stack, "Narrow"), include_public_key=False)
+        if with_combined:
+            key.grant_sign_and_verify(role(stack, "Both"))
+        t = Template.from_stack(stack)
+        return statements_of(t, "Signer"), statements_of(t, "Narrow")
+
+    assert render(False) == render(True)
+
+
+@pytest.mark.parametrize(
+    "verify_kwargs,expected",
+    [({"include_public_key": False}, {"kms:Sign", "kms:Verify"}), ({}, {"kms:Sign", "kms:Verify", "kms:GetPublicKey"})],
+)
+def test_combined_plus_separate_verify_never_widens_beyond_what_was_asked(verify_kwargs, expected):
+    stack = new_stack()
+    key = SplitKey(stack, "K", spec="ML_DSA_44")
+    both = role(stack, "Both")
+    key.grant_sign_and_verify(both)
+    key.grant_verify(both, **verify_kwargs)
+    statements = statements_of(Template.from_stack(stack), "Both")
+    effective = set()
+    for st in statements:
+        acts = as_list(st["Action"])
+        assert len(acts) == len(set(acts)), "an action repeats inside one statement"
+        effective |= set(acts)
+    assert effective == expected
+
+
+def test_the_combined_grant_does_not_change_the_default_template():
+    stack = new_stack()
+    SplitKey(stack, "K", spec="ML_DSA_44", alias="alias/a/b", description="d")
+    assert resources(stack) == DEFAULT_ML_DSA_TEMPLATE

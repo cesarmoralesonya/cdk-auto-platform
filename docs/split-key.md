@@ -13,6 +13,13 @@ key.grant_sign(minter_role)      # the only way to receive a signing action
 key.grant_verify(checker_role)   # never receives a signing action
 ```
 
+A principal that must hold both halves (for example a service that mints and checks its own tokens) is granted with
+`key.grant_sign_and_verify(role)`: one statement with exactly `kms:Sign` and `kms:Verify` (`kms:GenerateMac` and
+`kms:VerifyMac` on HMAC). It is explicit so every holder of both halves can be found by searching for the method.
+`include_public_key=True` adds `kms:GetPublicKey` to that statement; it is refused on an HMAC key. Calling it and
+`grant_verify` for the same principal never widens the set but repeats the verify action in two statements, so use one.
+Separate custody stays the default.
+
 Names, aliases and accounts are always parameters; the construct has no product default.
 
 ## Rules
