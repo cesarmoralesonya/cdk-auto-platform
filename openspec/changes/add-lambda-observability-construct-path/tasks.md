@@ -19,7 +19,7 @@
 - [x] 3.1 Default equality: the fixture with no option, with `"nested"`, and with each 2.6.0 option at its default; verify zero differences against the golden file
 - [x] 3.2 Every resource compared with and without `hand_built` after removing `Metadata`; verify equal, and the logical ids equal with construct id `Default` and with another id
 - [x] 3.3 `openspec validate add-lambda-observability-construct-path --strict --no-interactive` and `openspec validate --all --strict`; verify both are clean
-- [ ] 3.4 (open: the reviewer agents are not available in the build session; the parent session runs them) Corner case and security reports under `corner-cases/` and `security/` for 2.1 to 2.4; verify each records PASS and that the reviewer agents actually ran
+- [ ] 3.4 (reports produced by independent agents on tree 8705b038: corner-cases/ 16 PASS, security/ 16 PASS, lens appsec; left unticked because this task is the review itself and the parent session ticks it after the merge review) Corner case and security reports under `corner-cases/` and `security/` for 2.1 to 2.4; verify each records PASS and that the reviewer agents actually ran
 
 ## 4. Cross checks
 
