@@ -56,6 +56,55 @@ class ConsumerIds:
 
 
 @dataclass(frozen=True)
+class ConsumerConstructIds:
+    """Construct ids an adopter keeps, as ``ConsumerIds`` keeps logical ids. None leaves the 2.5.0 id.
+
+    The defaults are ``{name}Queue``, ``{name}DeadLetterQueue``, ``Subscription`` (a child of the queue) and
+    ``{name}Mapping`` (a child of the function). A construct id is part of the path a logical id derives from, so each
+    one needs the matching logical id pinned in ``ConsumerIds``; ``ConsumerSpec`` refuses to build otherwise.
+    """
+
+    queue: Optional[str] = None
+    dead_letter_queue: Optional[str] = None
+    subscription: Optional[str] = None
+    event_source_mapping: Optional[str] = None
+
+
+def check_construct_id(field_name: str, value: object) -> None:
+    """A stated construct id is a non blank string without ``/`` (the path separator) and without edge blanks."""
+    if not isinstance(value, str) or not value.strip() or "/" in value or value != value.strip():
+        raise ValueError(
+            f"{field_name} must be a non blank string with no '/' and no leading or trailing blank "
+            f"(it is one level of the construct path), got {value!r}."
+        )
+
+
+# Each stated construct id and the logical ids that would change with it (they derive from the construct path).
+_PINS_FOR = {
+    "queue": ("queue", "queue_policy", "subscription"),  # the subscription is a child of the queue
+    "dead_letter_queue": ("dead_letter_queue",),
+    "subscription": ("subscription",),
+    "event_source_mapping": ("event_source_mapping",),
+}
+
+
+def _construct_ids(consumer: str, construct_ids: object, ids: "ConsumerIds") -> None:
+    if not isinstance(construct_ids, ConsumerConstructIds):
+        raise ValueError(f"construct_ids of consumer '{consumer}' must be a ConsumerConstructIds, got {construct_ids!r}.")
+    for stated, pins in _PINS_FOR.items():
+        value = getattr(construct_ids, stated)
+        if value is None:
+            continue
+        check_construct_id(f"construct_ids.{stated} of consumer '{consumer}'", value)
+        missing = [f"ids.{pin}" for pin in pins if not getattr(ids, pin)]
+        if missing:
+            raise ValueError(
+                f"construct_ids.{stated}={value!r} of consumer '{consumer}' changes the logical id derived from the "
+                f"construct path, so pin {', '.join(missing)} to the deployed value: a replaced queue loses its messages."
+            )
+
+
+@dataclass(frozen=True)
 class DeadLetterAlarmSpec:
     """Opt in alarm on the depth of every dead letter queue. Any message there is a failure worth a look."""
 
@@ -78,6 +127,9 @@ class ConsumerSpec:
 
     max_batching_window is the number of seconds (0 to 300) Lambda gathers records before it invokes; None leaves
     the setting out of the template.
+
+    construct_ids states the construct ids of a deployed layout (see ConsumerConstructIds); each needs its logical
+    id in ids.
     """
 
     name: str
@@ -96,6 +148,7 @@ class ConsumerSpec:
     raw_message_delivery: bool = False
     max_batching_window: Optional[int] = None
     ids: ConsumerIds = field(default_factory=ConsumerIds)
+    construct_ids: ConsumerConstructIds = field(default_factory=ConsumerConstructIds)
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
@@ -117,3 +170,4 @@ class ConsumerSpec:
             require_int(self.max_concurrency, "max_concurrency", 2, 1000)
         if self.max_batching_window is not None:
             require_int(self.max_batching_window, "max_batching_window", 0, MAX_BATCHING_WINDOW_SECONDS)
+        _construct_ids(self.name, self.construct_ids, self.ids)

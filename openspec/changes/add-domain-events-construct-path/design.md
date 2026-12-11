@@ -80,7 +80,7 @@ is identical. Decision: the adopter states the construct id of each, as it alrea
 `event_source_mapping`), each defaulting to the 2.5.0 id.
 These are real tree ids, not a metadata rewrite, because the logical id of an unpinned resource and the child path
 (`<queue>/Policy`) derive from them. Therefore a construct id changes the logical id unless that id is pinned, and the
-construct refuses to build without the pin (queue needs `ids.queue` and `ids.queue_policy`; dead letter queue needs
+construct refuses to build without the pin (queue needs `ids.queue`, `ids.queue_policy` and `ids.subscription` (a child of the queue); dead letter queue needs
 `ids.dead_letter_queue` and, when its TLS policy exists, `ids.dead_letter_queue_policy`; subscription needs
 `ids.subscription`; mapping needs `ids.event_source_mapping`; topic needs `topic_logical_id` and
 `tls_only_policies=False`, because the topic policy has no pin). Fail closed: a missed pin would replace a queue and lose
@@ -175,7 +175,39 @@ adopter's pull request generates them from its existing id table.
 
 ## Log
 
-Draft. Entries are added while the build runs; each task writes what it taught that this design did not say.
+Built. Entries are added while the build runs; each task writes what it taught that this design did not say.
+
+- 2026-12-11, Gate B (task 5.1): the owner approved every recommendation. Q1: option A, `poller_grant` (E7 reopened). Q2:
+  the `<id>` level is rewritten by an aspect. Q3: `topic_construct_id` and `ConsumerSpec.construct_ids` with the pin
+  rules. Q4: one release, 2.6.0, with `add-lambda-observability-output-parity`. Q5: two `hand_built` instances that report
+  one path are refused.
+
+- 2026-12-11, build, what the plan did not say:
+  - A stated queue construct id changes three logical ids, not two: the subscription is a child of the queue, so its
+    logical id derives from the queue path. `construct_ids.queue` therefore needs `ids.queue`, `ids.queue_policy` and
+    `ids.subscription` (decision 4 listed the first two). Found while building the product fixture: without the third
+    pin the subscription logical id would have changed.
+  - A mapping id already present on the function is refused by name; the tree would otherwise throw a generic error.
+  - The collision validation compares the effective `Metadata` path of every resource in the scope (after the aspects
+    ran, validation runs after aspects at synth), so a sibling `Topic` and a second `hand_built` instance are the same
+    check. It is quiet when path metadata is off, because no path is reported then.
+  - The product subscription id is the CDK unique id of the topic (`Messaging<topic id><8 hex>`), the mapping id is
+    `SqsEventSource:<unique id of the queue>`; the fixture reads both from a stack written with the CDK helpers
+    (`SqsSubscription`, `SqsEventSource`) and the library, given those literals, reports the same 84 paths and renders
+    equal resources for the 68 nested rows and the 16 mappings. The library subscription already had the `DependsOn` on
+    the queue policy that the CDK helper adds, so no difference remained there.
+  - With `poller_grant="cdk_consume_messages"` the function role policy of a consumer equals the one of a hand built queue
+    granted with `grant_consume_messages`, key case included; `connect` skips its own `grant_decrypt` in that mode.
+  - Task 4.4: `AWSLambdaSQSQueueExecutionRole` v1 (edited June 14, 2018), read on 2026-12-11, lists exactly
+    `sqs:ReceiveMessage`, `sqs:DeleteMessage` and `sqs:GetQueueAttributes` among the `sqs:` actions. The two extra actions
+    appear in neither it nor the Lambda page, so the "not needed" claim now has a source.
+  - Suite: the same three tests fail on aws-cdk-lib 2.235.1 before and after (`test_refusals.py`
+    `test_an_authorizer_function_built_in_another_stack_is_refused_not_exported`, `test_cqrs_functions.py`
+    `test_role_with_no_hook_holds_only_logs_and_read_on_the_declared_table`, `test_split_key.py`
+    `test_every_allowed_spec_is_supported_by_the_pinned_cdk[ECC_NIST_EDWARDS25519]`); nothing fails on 2.278.0. The
+    templates of the default fixtures and of the product fixture are byte equal on 2.235.1 and 2.278.0.
+  - The independent corner case and security reports (task 3.4) were not produced: the reviewer agent types were not
+    available in the build session.
 
 - 2026-12-11, measurement received (dev; prod identical, paths relative to `<messaging stack>/<domain events stack>/`):
   the first draft of this change assumed nesting only, which the pairs disprove. One example per type, same pattern in

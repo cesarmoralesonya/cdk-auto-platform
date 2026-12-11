@@ -44,7 +44,7 @@ class ConsumerQueuePug(PugModule[sqs.Queue]):
         crypto = _encryption(params.encryption_key, params.sqs_managed_encryption)
         dead = sqs.Queue(
             scope,
-            f"{spec.name}DeadLetterQueue",
+            spec.construct_ids.dead_letter_queue or f"{spec.name}DeadLetterQueue",
             queue_name=spec.dead_letter_queue_name,
             retention_period=spec.dead_letter_retention,
             enforce_ssl=params.tls_only_policies,
@@ -52,7 +52,7 @@ class ConsumerQueuePug(PugModule[sqs.Queue]):
         )
         queue = sqs.Queue(
             scope,
-            f"{spec.name}Queue",
+            spec.construct_ids.queue or f"{spec.name}Queue",
             queue_name=spec.queue_name,
             retention_period=spec.retention,
             visibility_timeout=spec.visibility_timeout,
