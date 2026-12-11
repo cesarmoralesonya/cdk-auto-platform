@@ -18,4 +18,5 @@
 ## 4. Release
 
 - [ ] 4.1 Minor release by the workflow; verify the version appears on PyPI and the README roadmap is ticked
-- [ ] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive
+  - Open: the version commit shows the bump ran, but the PyPI listing and the README roadmap cannot be checked from this environment (no PyPI access, and `README.md` has no roadmap section on main). Checked by the owner.
+- [x] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive

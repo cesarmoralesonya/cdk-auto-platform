@@ -49,3 +49,11 @@ None that change what is built.
 - The 12 million crossover is 12.0 from $72.08 / $5.98 per million, so the report prints it rounded to a whole million.
 - A report on a stale fixture emits one warning per stale constant, so a fully stale module warns about every constant. The release that refreshes the constants clears them together.
 - No new resource and no IAM grant: the template equality test covers task 3.2, and task 3.3 has nothing to simulate.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 22, commit `53b44ac`.
+- Release: shipped in `Version updated from 1.2.0 to 2.0.0` (commit `ed94b6a`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- Corner case and security reports exist under `corner-cases/` and `security/` (retroactive, PR 29, commit aba26b6); they state that they are not the official gate.
+- Not verified, carried from the Log above: the SQS price, the authorizer cache maximum, the DynamoDB partition limits and the Fargate rates are recorded with a `note` on their constants and were not re-read. 2.0.1 (`80d2a6b`, PR 36) states the carried over figures in the docs.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
