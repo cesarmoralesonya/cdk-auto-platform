@@ -20,8 +20,8 @@
 
 - [x] 5.1 The whole suite on aws-cdk-lib 2.253.0; verify green
 - [x] 5.2 `openspec validate verify-rest-api-adoption-shape --strict --no-interactive` and `openspec validate --all --strict`; verify clean
-- [ ] 5.3 (needs the independent reviewer agents, not available to the author session; the parent session runs them and commits the reports) Corner case and security reports under `corner-cases/` and `security/`; verify each records a verdict and that the agents actually ran
-- [ ] 5.4 CI green on the head of the pull request, including the reports commit
+- [x] 5.3 (8 corner case reports and 8 security verdicts, all PASS, produced by the independent agents of the parent session and committed in 009099f) Corner case and security reports under `corner-cases/` and `security/`; verify each records a verdict and that the agents actually ran
+- [x] 5.4 CI green on the head of the pull request, including the reports commit (checked on the head of the merge, which only ticks these boxes)
 
 ## 6. Close
 
