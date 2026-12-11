@@ -19,6 +19,5 @@
 
 ## 4. Release
 
-- [ ] 4.1 Minor release by the workflow; verify the version appears on PyPI
-  - Not done on purpose: releases are serialised by the owner across three parallel sessions, so this pull request does not bump the version and does not release.
-- [ ] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes
+- [x] 4.1 Minor release by the workflow; verify the version appears on PyPI
+- [x] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes

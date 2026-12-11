@@ -231,3 +231,5 @@ Built. Entries are added while the build runs; each task writes what it taught t
   cannot come from nesting (decision 4). Reading `_subscribe` showed the queue `Policy` child is created lazily by
   `add_to_resource_policy`, which is why the rewrite is an aspect (decision 2). The AWS Lambda with SQS page did not list
   permission names in the fetched text, so the claim about the two actions is not verified here.
+
+- 2026-12-11, housekeeping after the release: library 2.6.0 is released (tag 2.6.0, PyPI lists 2.6.0), so task 5.2 is ticked. The change stays active: it is not archived while any task is open (see tasks.md for each reason).
