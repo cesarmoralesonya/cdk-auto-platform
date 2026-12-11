@@ -181,10 +181,20 @@ def _check_reason(reason, conflicts: Mapping[str, bool]) -> None:
             )
 
 
+def _check_dashboard_and_reason(dashboard, dashboard_name, reason, conflicts: Mapping[str, bool]) -> None:
+    """Refuse a dashboard that is not a boolean, a name without a dashboard, and an invalid or conflicting reason."""
+    if not isinstance(dashboard, bool):
+        raise ValueError(f"dashboard must be a boolean (True keeps the dashboard), got {dashboard!r}.")
+    if not dashboard and dashboard_name is not None:
+        raise ValueError("dashboard_name was given with dashboard=False: a name needs a dashboard. Remove one.")
+    if reason is not None:
+        _check_reason(reason, conflicts)
+
+
 def _check_logical_id(construct: Construct, cid: str, key: str, kind: str) -> None:
     """Refuse an id that CDK would turn into an empty logical id: every path component below the stack is hidden."""
-    stack_path = Stack.of(construct).node.path
-    below = construct.node.path[len(stack_path) :].strip("/").split("/") + [cid]
+    start = len(Stack.of(construct).node.path)
+    below = construct.node.path[start:].strip("/").split("/") + [cid]
     if all(part == HIDDEN_COMPONENT for part in below):
         raise ValueError(
             f"The alarm id '{cid}' of {key}/{kind} under the construct id '{construct.node.id}' leaves an empty "
@@ -269,21 +279,18 @@ class LambdaObservability(Construct):
         no_alarms_reason: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
-        if not isinstance(dashboard, bool):
-            raise ValueError(f"dashboard must be a boolean (True keeps the dashboard), got {dashboard!r}.")
-        if not dashboard and dashboard_name is not None:
-            raise ValueError("dashboard_name was given with dashboard=False: a name needs a dashboard. Remove one.")
-        if no_alarms_reason is not None:
-            _check_reason(
-                no_alarms_reason,
-                {
-                    "alarm_kinds": alarm_kinds is not None,
-                    "alarm_ids": alarm_ids is not None,
-                    "alarm_name": alarm_name is not None,
-                    "alarm_description": alarm_description is not None,
-                    "alarm_topic": alarm_topic is not None,
-                },
-            )
+        _check_dashboard_and_reason(
+            dashboard,
+            dashboard_name,
+            no_alarms_reason,
+            {
+                "alarm_kinds": alarm_kinds is not None,
+                "alarm_ids": alarm_ids is not None,
+                "alarm_name": alarm_name is not None,
+                "alarm_description": alarm_description is not None,
+                "alarm_topic": alarm_topic is not None,
+            },
+        )
         keys = [_key(f) for f in functions]
         timeouts = timeouts or {}
         _validate(functions, keys, timeouts, duration_ratio, errors_threshold, throttles_threshold, evaluation_periods)
@@ -338,8 +345,12 @@ class LambdaObservability(Construct):
                 widgets=[widgets[i : i + 3] for i in range(0, len(widgets), 3)],
             )
         if no_alarms_reason is not None:
-            Annotations.of(self).add_warning(f"No alarms are created on purpose: {no_alarms_reason}")
-            self.node.add_metadata(NO_ALARMS_METADATA, no_alarms_reason)
+            self._declare_no_alarms(no_alarms_reason)
+
+    def _declare_no_alarms(self, reason: str) -> None:
+        """Make the absence of alarms visible: a synth warning and a metadata entry."""
+        Annotations.of(self).add_warning(f"No alarms are created on purpose: {reason}")
+        self.node.add_metadata(NO_ALARMS_METADATA, reason)
 
     def _alarm(
         self,
