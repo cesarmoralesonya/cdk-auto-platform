@@ -81,6 +81,16 @@ only way in; a route you add by hand to the same API for the same function is al
 The statements sit under the package with an id built from the function's node id, in the stack of the API. An unknown
 value raises at construction. An imported function that cannot take a statement gets none in either mode.
 
+### When the functions come from another stack
+
+A function whose ARN is an unresolved token (for example `Function.from_function_attributes(function_arn=<an SSM
+parameter value>, skip_permissions=True)`) gets no statement in either mode, because the integration cannot grant it, so
+the template holds no `AWS::Lambda::Permission` and the two modes render equal templates. An adopter that keeps the invoke
+grant in the stack that owns the functions (for example with `grant_invoke_account_scoped`) therefore needs neither mode.
+Measured on the synthesised API stack of a deployed product on 2026-12-11 (aws-cdk-lib 2.253.0, library 2.7.0): 0
+permissions in the API stack, in dev and prod. Pinned by `tests/rest_api/test_adoption_shape.py`. A function with a literal
+ARN in the stack's account does get statements (four per function and feature in `per_route`).
+
 Switching a deployed stack from `"per_route"` to `"per_function"` replaces the permission resources and nothing else:
 CloudFormation creates the new statement and deletes the old ones in the same update. This replacement order was not
 exercised against an account when the option was written, so read the change set before the first deploy.

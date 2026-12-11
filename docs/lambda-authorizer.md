@@ -83,6 +83,21 @@ aws lambda get-policy --function-name <authorizer function> --query Policy --out
 Post check for the stack: a request with no token is refused (401 or 403) and the authorizer function's `Invocations`
 metric rises by one when the TTL is 0.
 
+## No identity source with a TTL of 0
+
+`identity_sources=()` with `cache_ttl_seconds=0` is accepted and renders `AuthorizerResultTtlInSeconds: 0`,
+`IdentitySource: ""` (the key is present with an empty string, as CDK writes it for an empty list) and `Type: REQUEST`,
+equal to a request authorizer built by hand with no identity source and a TTL of 0 (`tests/rest_api/test_adoption_shape.py`,
+measured against a deployed product template on 2026-12-11, aws-cdk-lib 2.253.0). A TTL above 0 with no source is refused.
+
+CloudFormation acceptance: the CloudFormation reference for `AWS::ApiGateway::Authorizer` (read 2026-12-11) says the identity
+source is required for a REQUEST authorizer when authorization caching is enabled, and that a TTL of 0 disables caching, so
+the source is not required at 0. A product that deploys this shape accepted it. No template validation or change set was run
+for this library and no account was available: the first deploy after adoption is the check.
+
+What a hand built authorizer does not have: the `Metadata.FailMode` record, and the construct id `Authorizer` in
+`aws:cdk:path`. Both show in a whole template diff.
+
 ## Adopting an existing authorizer
 
 `logical_id` keeps the CloudFormation logical id and `name` keeps the authorizer name. Changing an authorizer `Type`
