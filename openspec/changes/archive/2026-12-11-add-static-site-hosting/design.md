@@ -91,3 +91,11 @@ cannot change the bucket policy) are in `docs/static-site.md`. The owner runs th
 
 Not done in this change. The release is the owner's, and the README has no roadmap section to tick. The Log is filled
 as far as the work went; archiving happens after merge.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 37, commit `e9fc367`.
+- Release: shipped in `Version updated from 2.0.1 to 2.1.0` (commit `d1d722c`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- This supersedes the earlier 4.1 and 4.2 section: the release ran and the archive is done here.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
