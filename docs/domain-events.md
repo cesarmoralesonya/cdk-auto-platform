@@ -119,6 +119,7 @@ encrypted queue (source 4). `sqs:ChangeMessageVisibility` and `sqs:GetQueueUrl` 
 what AWS documents for the poller. AWS documents neither extra action as a poller need; both are scoped to the consumer's own
 queue ARN and equal what the adopter has already deployed. With a key, `grant_consume_messages` also grants decrypt, so
 `connect` does not call `grant_decrypt` a second time and the policy holds one `kms:Decrypt` statement under either value.
+`cdk_consume_messages` is a migration aid only: remove it from the consumer's call in its own hardening pull request, the one that sets `narrow` again, as soon as the adoption is deployed and the diff is clean.
 The product removes the flag in its own hardening pull request, where narrowing the grant is a visible diff of 16
 policies per stack, the same pattern as the two flags above. The library keeps the option, because removing a published
 option is a breaking change.

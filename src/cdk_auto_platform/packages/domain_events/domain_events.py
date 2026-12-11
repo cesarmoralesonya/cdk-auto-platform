@@ -172,7 +172,10 @@ def _validate_construct_ids(
             )
         pairs = [
             (stated.queue or f"{spec.name}Queue", f"the queue of consumer '{spec.name}'"),
-            (stated.dead_letter_queue or f"{spec.name}DeadLetterQueue", f"the dead letter queue of consumer '{spec.name}'"),
+            (
+                stated.dead_letter_queue or f"{spec.name}DeadLetterQueue",
+                f"the dead letter queue of consumer '{spec.name}'",
+            ),
         ]
         if alarm is not None:
             pairs.append((f"{spec.name}DeadLetterDepthAlarm", f"the alarm of consumer '{spec.name}'"))
@@ -237,7 +240,11 @@ class DomainEvents(Construct):
         self._tls_only = tls_only_policies
         self._managed_encryption = sqs_managed_encryption
         self.topic = sns.Topic(
-            self, topic_construct_id or _DEFAULT_TOPIC_ID, topic_name=topic_name, display_name=display_name, enforce_ssl=tls_only_policies
+            self,
+            topic_construct_id or _DEFAULT_TOPIC_ID,
+            topic_name=topic_name,
+            display_name=display_name,
+            enforce_ssl=tls_only_policies,
         )
         _override(self.topic, topic_logical_id)
         self.queues: dict[str, sqs.Queue] = {}
@@ -328,7 +335,7 @@ class DomainEvents(Construct):
         return alarm
 
     def connect(self, consumer_name: str, function: lambda_.IFunction) -> None:
-        """Read the consumer queue with the function: an event source mapping and the grants of poller_grant (narrowest by default).
+        """Read the consumer queue with the function: an event source mapping and the grants of poller_grant.
 
         Put the function in the same stack as the queue, or in a stack that reads the queue by name; a direct
         reference across stacks makes CDK add an export, which the serverless layout refuses.
