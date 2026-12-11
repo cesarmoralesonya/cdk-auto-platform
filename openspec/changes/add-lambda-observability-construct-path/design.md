@@ -195,10 +195,30 @@ Recommendations are marked. Each is a question only the owner answers; nothing i
 
 ## Log
 
-Draft.
+Built.
+
+- 2026-12-11, owner decisions, Gate B: G1 to G7 approved as recommended, all option A. G1 the option (not an allowlist or a
+  normaliser). G2 `hand_built` covers the default dashboard. G3 one internal module shared with `DomainEvents`
+  (`cdk_auto_platform.utils.construct_path`), `DomainEvents` output pinned. G4 `hand_built` with `no_alarms_reason` and
+  `dashboard=False` is an accepted no-op. G5 no `dashboard_construct_id`. G6 no version bump and no release here; one later
+  minor with the other pending changes. G7 independent corner case and security reviews are required before archive.
 
 - 2026-12-11, drafting: reading `observability.py` showed the dashboard is created under `self` with the fixed id
   `Dashboard`, so the default dashboard reports a path the option must cover (decision 3), although the measured product
   does not use it. Reading `domain_events.py` showed that the aspect and the collision validation are private to that
   module, hence decision 4. The build environment had no `aws-cdk-lib`, so no synth was run; every CDK behaviour claim
   above is inherited from the sibling tests and is re-proved by task 1.2.
+- 2026-12-11, build: the construct id is registered by `super().__init__`, so `construct_path` is validated before it; a
+  refusal leaves no child in the scope (the other options of this construct still validate after it, as in 2.6.0). The
+  `lambda_observability` package had no `__init__.py`; adding one that exports `LambdaObservability` and
+  `LambdaObservabilityConstructPath` keeps `...lambda_observability.observability` importable. The dashboard logical id
+  carries the construct id (`ObsDashboard...` against `Dashboard...`) exactly as the alarms do, so an adopter needs `Default`
+  for the dashboard too; the option does not change it.
+- 2026-12-11, build: the shared validation keeps the `DomainEvents` rule that the instance whose path sorts first reports a
+  shared collision. A `nested` rival that sorts first would therefore hide the report of a `hand_built` instance; this is the
+  published `DomainEvents` behaviour, kept so its messages stay equal, and it is left to the independent corner case review
+  (task 3.4).
+- 2026-12-11, build: on aws-cdk-lib 2.235.1 three tests unrelated to this change fail on unchanged main
+  (`tests/composition/test_refusals.py` authorizer message, `tests/cqrs_functions` role test, `tests/kms/test_split_key.py`
+  `ECC_NIST_EDWARDS25519` key spec, which that CDK does not know). They pass on 2.278.0. Everything this change adds passes on
+  both, and the fixture templates (nested and hand built) hash equal on both. Task 4.1 stays open for that reason.

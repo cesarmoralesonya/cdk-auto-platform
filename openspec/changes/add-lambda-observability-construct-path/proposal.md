@@ -58,7 +58,6 @@ any order, as `domain-events-construct-path` did.
 - The product's own dashboard. The product passes `dashboard=False`; the option still covers the default dashboard
   (decision 3), but nothing here changes how the product builds its own.
 - Adopting the option in tx-platform: that is its own change after the release and its pin.
-- Building any code in this pull request. It holds the change artifacts only; the owner approves the design first.
 
 ## Consumer risk
 
@@ -74,4 +73,4 @@ other pending changes; nothing in this change may land in a patch.
 2.6.0. `add-lambda-observability-options` and `add-lambda-observability-output-parity` are already in 2.6.0. The
 `DomainEvents` path helper is reused (decision 4); that refactor must keep the 2.6.0 `DomainEvents` templates equal.
 
-Ready: no. Gate B decisions are open (see the Gate B block of the design); the owner approves before any code is built.
+Ready: built. Gate B decisions G1 to G7 are approved as recommended (see the Log of the design); reviews and the release are open.

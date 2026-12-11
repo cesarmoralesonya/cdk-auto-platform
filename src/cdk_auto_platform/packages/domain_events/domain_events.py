@@ -1,8 +1,7 @@
 from enum import Enum
 from typing import Mapping, Optional, Sequence
 
-import jsii
-from aws_cdk import Aws, Duration, Aspects, CfnResource, IAspect
+from aws_cdk import Aws, Duration, Aspects
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_iam as iam
@@ -10,17 +9,21 @@ from aws_cdk import aws_kms as kms
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sqs as sqs
-from constructs import Construct, IConstruct, IValidation
+from constructs import Construct
 
 from cdk_auto_platform.models.events.consumer_spec import ConsumerSpec, DeadLetterAlarmSpec, check_construct_id
 from cdk_auto_platform.modules.events.consumer_queue.infrastructure import ConsumerQueuePug, ConsumerQueueParams
+from cdk_auto_platform.utils.construct_path import HandBuiltPaths, PathCollisionValidation, coerce_enum
 
 # The three actions the Lambda poller needs: the sqs: actions of the AWS managed policy AWSLambdaSQSQueueExecutionRole
 # (docs/domain-events.md, source 9). The CDK helper queue.grant_consume_messages adds two more, ChangeMessageVisibility
 # and GetQueueUrl, which that policy does not list.
 _CONSUME_ACTIONS = ("sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes")
-_PATH_METADATA_KEY = "aws:cdk:path"
 _DEFAULT_TOPIC_ID = "Topic"
+_PATH_REMEDY = (
+    "Rename the other construct, give each instance its own topic_construct_id and consumer construct ids, "
+    "or pass construct_path='nested' (the default)."
+)
 
 
 class DomainEventsConstructPath(str, Enum):
@@ -45,76 +48,6 @@ class DomainEventsPollerGrant(str, Enum):
 
     NARROW = "narrow"
     CDK_CONSUME_MESSAGES = "cdk_consume_messages"
-
-
-def _coerce(enum_type, argument: str, value: object, hint: str):
-    valid = ", ".join(repr(m.value) for m in enum_type)
-    raw = getattr(value, "value", value)
-    if isinstance(raw, str):
-        try:
-            return enum_type(raw)
-        except ValueError:
-            pass
-    raise ValueError(f"DomainEvents {argument} {raw!r} is not allowed. Pass one of {valid}: {hint}")
-
-
-@jsii.implements(IAspect)
-class _HandBuiltPaths:
-    """Reports every resource under a DomainEvents without the ``<id>`` level, only where CDK wrote a path."""
-
-    def __init__(self, owner: Construct) -> None:
-        self._own = f"{owner.node.path}/"
-        self._parent = f"{owner.node.scope.node.path}/"
-
-    def visit(self, node: IConstruct) -> None:
-        if not CfnResource.is_cfn_resource(node) or not node.node.path.startswith(self._own):
-            return
-        metadata = node.cfn_options.metadata
-        if metadata and _PATH_METADATA_KEY in metadata:
-            node.add_metadata(_PATH_METADATA_KEY, self._parent + node.node.path[len(self._own):])
-
-
-def _owner_of(resource: Construct) -> Optional["DomainEvents"]:
-    found = resource.node.scope
-    while found is not None and not isinstance(found, DomainEvents):
-        found = found.node.scope
-    return found
-
-
-@jsii.implements(IValidation)
-class _PathCollisionValidation:
-    """Refuses, at synth, a path a ``hand_built`` DomainEvents reports that another resource reports or owns too."""
-
-    def __init__(self, owner: "DomainEvents") -> None:
-        self._owner = owner
-
-    def validate(self) -> list[str]:
-        owner = self._owner
-        mine = {
-            r.cfn_options.metadata[_PATH_METADATA_KEY]: r
-            for r in owner.node.find_all()
-            if CfnResource.is_cfn_resource(r) and _PATH_METADATA_KEY in (r.cfn_options.metadata or {})
-        }
-        if not mine:
-            return []
-        problems = []
-        for other in owner.node.scope.node.find_all():
-            if other.node.path.startswith(f"{owner.node.path}/") or other is owner:
-                continue
-            effective = {other.node.path}
-            if CfnResource.is_cfn_resource(other):
-                effective.add((other.cfn_options.metadata or {}).get(_PATH_METADATA_KEY))
-            for path in sorted(effective & set(mine)):
-                rival = _owner_of(other)
-                if rival is not None and rival.node.path < owner.node.path:
-                    continue  # reported once, by the instance that sorts first
-                who = f"DomainEvents {rival.node.path}" if rival is not None else f"the construct {other.node.path}"
-                problems.append(
-                    f"DomainEvents {owner.node.path} with construct_path='hand_built' reports {path}, which {who} "
-                    "also reports or owns. Rename the other construct, give each instance its own topic_construct_id "
-                    "and consumer construct ids, or pass construct_path='nested' (the default)."
-                )
-        return problems
 
 
 def _validate(
@@ -225,12 +158,12 @@ class DomainEvents(Construct):
         topic_construct_id: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
-        path_mode = _coerce(
-            DomainEventsConstructPath, "construct_path", construct_path,
+        path_mode = coerce_enum(
+            "DomainEvents", DomainEventsConstructPath, "construct_path", construct_path,
             "'nested' keeps the 2.5.0 paths, 'hand_built' reports the resources without the id of the DomainEvents.",
         )
-        self._poller_grant = _coerce(
-            DomainEventsPollerGrant, "poller_grant", poller_grant,
+        self._poller_grant = coerce_enum(
+            "DomainEvents", DomainEventsPollerGrant, "poller_grant", poller_grant,
             "'narrow' grants three actions, 'cdk_consume_messages' what queue.grant_consume_messages renders.",
         )
         flags = {"tls_only_policies": tls_only_policies, "sqs_managed_encryption": sqs_managed_encryption}
@@ -256,8 +189,8 @@ class DomainEvents(Construct):
             self._add_consumer(spec, spec.encryption_key or encryption_key, dead_letter_alarm)
         if path_mode is DomainEventsConstructPath.HAND_BUILT:
             # An aspect, not a pass here: the tree is open (the queue Policy child appears on first use).
-            Aspects.of(self).add(_HandBuiltPaths(self))
-            self.node.add_validation(_PathCollisionValidation(self))
+            Aspects.of(self).add(HandBuiltPaths(self))
+            self.node.add_validation(PathCollisionValidation(self, DomainEvents, _PATH_REMEDY))
 
     def _add_consumer(self, spec: ConsumerSpec, key: Optional[kms.IKey], alarm: Optional[DeadLetterAlarmSpec]) -> None:
         pug = ConsumerQueuePug(
