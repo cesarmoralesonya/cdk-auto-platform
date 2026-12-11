@@ -25,6 +25,7 @@ Names, aliases and accounts are always parameters; the construct has no product 
 | Removal | `RETAIN` by default. Deleting a signing key invalidates every token it signed; `removal_policy=RemovalPolicy.DESTROY` is an explicit opt in. |
 | Deletion window | `pending_window_days` defaults to 30 (the KMS maximum); 7 to 30 accepted; `None` omits `PendingWindowInDays`. |
 | Automatic rotation | `enable_key_rotation` defaults to `False` (KMS does not rotate HMAC or asymmetric keys); `None` omits `EnableKeyRotation`. |
+| Construct path | `construct_path` defaults to `"nested"` (2.4.0 paths); `"hand_built"` reports `<id>/Resource` and `<id>/Alias/Resource`. Metadata only. |
 | Public key | `grant_verify(role, include_public_key=False)` grants `kms:Verify` without `kms:GetPublicKey`. The default is `True`. No effect on an HMAC key (`kms:VerifyMac` only). |
 
 ## Adopting a key that is already deployed
@@ -48,6 +49,14 @@ SplitKey(
 - **Uniqueness is yours.** The construct sees only its own subtree, so it cannot detect two resources in one stack
   with the same logical id. Check the deployed ids against your other resources.
 - Every argument defaults to the 2.3.0 behaviour, so a template synthesised without them does not change.
+- **Construct path.** A hand built `kms.Key(scope, id)` reports `aws:cdk:path` `<id>/Resource` and `<id>/Alias/Resource`;
+  `SplitKey` reports `<id>/Key/Resource` and `<id>/Key/Alias/Resource`. A gate that compares synthesised templates sees
+  that as a difference. Pass `construct_path="hand_built"` (or `SplitKeyConstructPath.HAND_BUILT`) to report the
+  hand built paths. It rewrites that metadata only: logical ids, properties and grants are unchanged, so it goes with
+  the two pins above, not instead of them. The default `"nested"` is the 2.4.0 output. Any other value raises
+  `ValueError`. With `"hand_built"`, a child of the `SplitKey` named `Resource`, or `Alias/Resource`, makes synth fail:
+  rename it or use `"nested"`. `Metadata.aws:cdk:path` appears only when path metadata is enabled (`cdk synth` does by
+  default; `Template.from_stack` needs the context `aws:cdk:enable-path-metadata`).
 - Compare `cdk diff` against the deployed stack before deploying; a key resource must show no replacement.
 
 ## Rotation (manual, not automated here)

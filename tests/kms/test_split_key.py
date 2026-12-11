@@ -6,8 +6,9 @@ from aws_cdk import App, RemovalPolicy, Stack
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_kms as kms
 from aws_cdk.assertions import Template
+from constructs import Construct
 
-from cdk_auto_platform.packages.split_key import SplitKey, SplitKeySpec
+from cdk_auto_platform.packages.split_key import SplitKey, SplitKeyConstructPath, SplitKeySpec
 
 PACKAGE = pathlib.Path(__file__).resolve().parents[2] / "src/cdk_auto_platform/packages/split_key"
 SIGN_ACTIONS = {"kms:Sign", "kms:GenerateMac"}
@@ -366,3 +367,178 @@ def test_the_full_option_set_equals_a_hand_built_key(spec, key_id, alias_id):
     hand.node.default_child.override_logical_id(key_id)
     hand.node.find_child("Alias").node.default_child.override_logical_id(alias_id)
     assert resources(mine) == resources(hand_stack)
+
+
+# Requirement: the construct path can be restored (split-key-construct-path)
+PATH_CONTEXT = {"aws:cdk:enable-path-metadata": True}
+HAND_BUILT = "hand_built"
+
+
+def pathed_stack() -> Stack:
+    return Stack(App(context=PATH_CONTEXT), "S")
+
+
+def paths_of(stack: Stack) -> dict:
+    return {lid: r.get("Metadata", {}).get("aws:cdk:path") for lid, r in resources(stack).items()}
+
+
+def test_default_keeps_the_2_4_0_paths_and_ids_byte_for_byte():
+    stack = pathed_stack()
+    SplitKey(stack, "K", spec="ML_DSA_44", alias="alias/a/b", description="d")
+    expected = json.loads(json.dumps(DEFAULT_ML_DSA_TEMPLATE))
+    expected["KKey82102253"]["Metadata"] = {"aws:cdk:path": "S/K/Key/Resource"}
+    expected["KKeyAlias2D1CA3B9"]["Metadata"] = {"aws:cdk:path": "S/K/Key/Alias/Resource"}
+    assert resources(stack) == expected
+
+
+def test_nested_named_explicitly_equals_the_default():
+    default, explicit = pathed_stack(), pathed_stack()
+    SplitKey(default, "K", spec="HMAC_256", alias="alias/a/b")
+    SplitKey(explicit, "K", spec="HMAC_256", alias="alias/a/b", construct_path="nested")
+    assert resources(default) == resources(explicit)
+
+
+def test_hand_built_restores_both_paths():
+    stack = pathed_stack()
+    SplitKey(stack, "K", spec="HMAC_256", alias="alias/a/b", construct_path=HAND_BUILT)
+    assert paths_of(stack) == {"KKey82102253": "S/K/Resource", "KKeyAlias2D1CA3B9": "S/K/Alias/Resource"}
+
+
+def test_hand_built_accepts_the_enum_and_a_key_without_alias():
+    stack = pathed_stack()
+    SplitKey(stack, "K", spec="HMAC_256", construct_path=SplitKeyConstructPath.HAND_BUILT)
+    assert list(paths_of(stack).values()) == ["S/K/Resource"]
+
+
+def test_hand_built_path_follows_the_scope():
+    outer = pathed_stack()
+    SplitKey(Construct(outer, "Tier"), "K", spec="HMAC_256", alias="alias/a/b", construct_path=HAND_BUILT)
+    assert set(paths_of(outer).values()) == {"S/Tier/K/Resource", "S/Tier/K/Alias/Resource"}
+
+
+@pytest.mark.parametrize("pins", [{}, {"logical_id": "KeyId1", "alias_logical_id": "AliasId1"}])
+def test_logical_ids_are_the_same_with_and_without_the_option(pins):
+    plain, flat = pathed_stack(), pathed_stack()
+    SplitKey(plain, "K", spec="HMAC_256", alias="alias/a/b", **pins)
+    SplitKey(flat, "K", spec="HMAC_256", alias="alias/a/b", construct_path=HAND_BUILT, **pins)
+    assert set(resources(plain)) == set(resources(flat))
+
+
+def test_only_the_path_metadata_differs_with_the_option():
+    plain, flat = pathed_stack(), pathed_stack()
+    SplitKey(plain, "K", spec="ML_DSA_44", alias="alias/a/b", description="d")
+    SplitKey(flat, "K", spec="ML_DSA_44", alias="alias/a/b", description="d", construct_path=HAND_BUILT)
+    stripped = {lid: {k: v for k, v in r.items() if k != "Metadata"} for lid, r in resources(flat).items()}
+    assert stripped == {lid: {k: v for k, v in r.items() if k != "Metadata"} for lid, r in resources(plain).items()}
+
+
+def test_the_option_adds_no_metadata_when_path_metadata_is_off():
+    plain, flat = new_stack(), new_stack()
+    SplitKey(plain, "K", spec="HMAC_256", alias="alias/a/b")
+    SplitKey(flat, "K", spec="HMAC_256", alias="alias/a/b", construct_path=HAND_BUILT)
+    assert resources(plain) == resources(flat)
+    assert all("Metadata" not in r for r in resources(flat).values())
+
+
+@pytest.mark.parametrize("bad", ["flat", "Nested", "", " hand_built", None, 1, True])
+def test_an_unknown_construct_path_raises_and_says_what_to_pass(bad):
+    with pytest.raises(ValueError) as err:
+        SplitKey(new_stack(), "K", spec="HMAC_256", construct_path=bad)
+    assert "construct_path" in str(err.value)
+    assert "nested" in str(err.value) and "hand_built" in str(err.value)
+
+
+def _collider(parent: Construct, name: str) -> None:
+    kms.CfnKey(parent, name, key_policy={"Statement": [], "Version": "2012-10-17"})
+
+
+def test_a_child_that_takes_the_key_path_is_refused_at_synth():
+    stack = pathed_stack()
+    key = SplitKey(stack, "K", spec="HMAC_256", construct_path=HAND_BUILT)
+    _collider(key, "Resource")
+    with pytest.raises(Exception, match="S/K/Resource") as err:
+        Template.from_stack(stack)
+    assert "nested" in str(err.value)
+
+
+def test_a_child_that_takes_the_alias_path_is_refused_at_synth():
+    stack = pathed_stack()
+    key = SplitKey(stack, "K", spec="HMAC_256", alias="alias/a/b", construct_path=HAND_BUILT)
+    _collider(Construct(key, "Alias"), "Resource")
+    with pytest.raises(Exception, match="S/K/Alias/Resource"):
+        Template.from_stack(stack)
+
+
+def test_the_same_children_are_accepted_with_the_default_path():
+    stack = pathed_stack()
+    key = SplitKey(stack, "K", spec="HMAC_256", alias="alias/a/b")
+    _collider(key, "Resource")
+    _collider(Construct(key, "Alias"), "Resource")
+    paths = set(paths_of(stack).values())
+    assert {"S/K/Resource", "S/K/Alias/Resource", "S/K/Key/Resource", "S/K/Key/Alias/Resource"} == paths
+
+
+def test_two_hand_built_keys_in_different_scopes_do_not_collide():
+    stack = pathed_stack()
+    SplitKey(Construct(stack, "A"), "K", spec="HMAC_256", alias="alias/a", construct_path=HAND_BUILT)
+    SplitKey(Construct(stack, "B"), "K", spec="HMAC_256", alias="alias/b", construct_path=HAND_BUILT)
+    assert len(set(paths_of(stack).values())) == 4
+
+
+@pytest.mark.parametrize(
+    "spec,key_id,alias_id",
+    [
+        ("HMAC_256", "AccessTokenMacKey2FDD4E35", "AccessTokenMacKeyAliasC9328771"),
+        ("ML_DSA_44", "QuotaSigningKey5A1B2C3D", "QuotaSigningKeyAlias7E8F9A0B"),
+    ],
+)
+def test_metadata_and_properties_equal_a_hand_built_key_of_the_same_id(spec, key_id, alias_id):
+    mine, hand_stack = pathed_stack(), pathed_stack()
+    SplitKey(
+        mine,
+        "Deployed",
+        spec=spec,
+        alias="alias/acme/deployed",
+        description="deployed key",
+        logical_id=key_id,
+        alias_logical_id=alias_id,
+        enable_key_rotation=None,
+        pending_window_days=None,
+        construct_path=HAND_BUILT,
+    )
+    hand = kms.Key(
+        hand_stack,
+        "Deployed",
+        key_spec=kms.KeySpec(spec),
+        key_usage=kms.KeyUsage.GENERATE_VERIFY_MAC if spec.startswith("HMAC") else kms.KeyUsage.SIGN_VERIFY,
+        alias="alias/acme/deployed",
+        description="deployed key",
+        removal_policy=RemovalPolicy.RETAIN,
+    )
+    hand.node.default_child.override_logical_id(key_id)
+    hand.node.find_child("Alias").node.default_child.override_logical_id(alias_id)
+    assert resources(mine) == resources(hand_stack)
+    assert paths_of(mine) == {key_id: "S/Deployed/Resource", alias_id: "S/Deployed/Alias/Resource"}
+
+
+def test_grants_are_identical_with_and_without_the_option():
+    def policies(**kwargs):
+        stack = pathed_stack()
+        key = SplitKey(stack, "K", spec="ML_DSA_44", **kwargs)
+        key.grant_sign(role(stack, "Signer"))
+        key.grant_verify(role(stack, "Verifier"))
+        key.grant_verify(role(stack, "Narrow"), include_public_key=False)
+        return {
+            lid: r["Properties"]["PolicyDocument"]
+            for lid, r in Template.from_stack(stack).find_resources("AWS::IAM::Policy").items()
+        }
+
+    assert policies() == policies(construct_path=HAND_BUILT)
+
+
+def test_verify_without_public_key_has_no_get_public_key_with_the_option():
+    stack = pathed_stack()
+    key = SplitKey(stack, "K", spec="ML_DSA_44", construct_path=HAND_BUILT)
+    key.grant_verify(role(stack, "Narrow"), include_public_key=False)
+    assert actions_of(Template.from_stack(stack), "Narrow") == {"kms:Verify"}
+    assert "kms:GetPublicKey" not in json.dumps(resources(stack))
