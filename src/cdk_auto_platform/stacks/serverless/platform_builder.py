@@ -4,10 +4,12 @@ from typing import Any, Mapping, Optional
 from aws_cdk import App, Stack
 
 from cdk_auto_platform.models.limits.serverless_limits import ServerlessAssumptions
+from cdk_auto_platform.models.limits.serverless_workload import ServerlessWorkload
 from cdk_auto_platform.models.stacks.serverless_architecture import ServerlessArchitecture
 from cdk_auto_platform.models.stacks.serverless_concern import ServerlessConcern
 from cdk_auto_platform.models.tenants.tenant_base import TenantBase
 from cdk_auto_platform.packages.rest_api import RestApiPackage
+from cdk_auto_platform.packages.serverless_limits.envelope_report import report_serverless_envelope
 from cdk_auto_platform.packages.serverless_limits.report import report_serverless_limits
 from cdk_auto_platform.packages.usage_plans import UsagePlans
 from cdk_auto_platform.stacks.serverless.platform_auth import AuthPlan, plan_auth
@@ -67,16 +69,28 @@ class ServerlessPlatformBuilder:
         stack_ids: Optional[Mapping] = None,
         stack_types: Optional[Mapping] = None,
         limits_assumptions: Optional[ServerlessAssumptions] = None,
+        workload: Optional[ServerlessWorkload] = None,
     ) -> ServerlessPlatform:
-        """Create the concerns of the style and wire the API. A refusal leaves the app exactly as it was."""
+        """Create the concerns of the style and wire the API. A refusal leaves the app exactly as it was.
+
+        With a `workload` the envelope of that declaration is reported instead of the reference workload, and a workload
+        above a limit it does not raise is refused. `workload` and `limits_assumptions` are alternatives.
+        """
         architecture = _architecture(tenant)
         _check_inputs(api, auth)
+        if workload is not None and not isinstance(workload, ServerlessWorkload):
+            raise ValueError("workload must be a ServerlessWorkload")
+        if workload is not None and limits_assumptions is not None:
+            raise ValueError("pass either workload or limits_assumptions, not both: the envelope replaces the reference report")
         plan = plan_auth(architecture.auth, auth)
         existing = {child.node.id for child in app.node.children}
         try:
             stacks = ServerlessStacks.build(app, tenant, concerns_for(architecture.style), stack_ids=stack_ids, stack_types=stack_types)
             platform = ServerlessPlatformBuilder._wire(architecture, stacks, plan, api)
-            report_serverless_limits(stacks[ServerlessConcern.API], limits_assumptions)
+            if workload is None:
+                report_serverless_limits(stacks[ServerlessConcern.API], limits_assumptions)
+            else:
+                report_serverless_envelope(stacks[ServerlessConcern.API], workload)
         except Exception:
             for child in [c for c in app.node.children if c.node.id not in existing]:
                 app.node.try_remove_child(child.node.id)
