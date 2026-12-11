@@ -70,7 +70,7 @@ Log). They sit beside the existing rest-api tests and use no product string exce
 ## Log
 
 - 2026-12-11: baseline suite on aws-cdk-lib 2.253.0: 1342 passed before any edit.
-- 2026-12-11: mutation run: with `_imported` returning a literal same account ARN, 5 of the 10 new tests fail (the
+- 2026-12-11: mutation run: with `_imported` returning a literal same account ARN, 5 of the first 10 tests fail (the
   function permission test and the authorizer permission test, each in both modes, and the equality of the two modes) and
-  the 5 authorizer property tests still pass.
+  the 5 authorizer property tests still pass. The reviewer then asked for the contrast to be a test: 4 tests were added (a token ARN with `skip_permissions` false gives 0 in both modes; literal ARNs give 7 permissions in `per_route` and 4 in `per_function` for the fixture), 14 in all.
 - 2026-12-11: the brief expected `IdentitySource` to be absent; both sides emit `""`.

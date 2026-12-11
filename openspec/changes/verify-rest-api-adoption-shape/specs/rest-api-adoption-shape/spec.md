@@ -4,7 +4,7 @@
 `RestApiPackage` SHALL add no `AWS::Lambda::Permission` for a function whose ARN is an unresolved token, in `per_route` and in `per_function`, so an adopter whose invoke grant lives in another stack sees none in the API stack.
 
 #### Scenario: Both modes, two features
-- **WHEN** two features are enrolled with functions built by `from_function_attributes` with an SSM parameter value as ARN and `skip_permissions=True`, in each mode
+- **WHEN** two features are enrolled with functions built by `from_function_attributes` with an SSM parameter value as ARN (the token ARN alone is what removes the permissions, with `skip_permissions` true or false), in each mode
 - **THEN** the template holds zero `AWS::Lambda::Permission` and the two modes render equal templates
 
 #### Scenario: The authorizer function
@@ -12,8 +12,8 @@
 - **THEN** no permission whose id names the authorizer is rendered either
 
 #### Scenario: A literal ARN is the contrast
-- **WHEN** the same functions are given a literal ARN of the stack's account
-- **THEN** permissions are rendered, which is why the token ARN case is pinned separately
+- **WHEN** the same three route functions and the authorizer function are given a literal ARN of the stack's account
+- **THEN** 7 permissions are rendered in `per_route` (two per route for three routes, plus the authorizer's) and 4 in `per_function`
 
 ### Requirement: An authorizer with no identity source and a TTL of 0 renders the product shape
 `LambdaAuthorizerPug` SHALL accept `identity_sources=()` with `cache_ttl_seconds=0` and render `AuthorizerResultTtlInSeconds` 0, `IdentitySource` as the empty string and `Type` `REQUEST`, equal to a request authorizer built by hand with no identity source and a TTL of 0.

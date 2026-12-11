@@ -18,6 +18,36 @@ included) cannot be empty after adopting `RestApiPackage` until it is closed.
 | F9 | Logical ids | Ids derive from the construct path under `<company>-<product>-api-gateway-<env>` (for example the RestApi `idenqtxplatformapigatewayprod7894BA82`) for the RestApi, 96 resources, 269 methods, the deployment, the stage, the role and the account | Overrides exist for the RestApi, the stage and the authorizer only; every other id derives from `Rest/Api/...` and would differ, so CloudFormation would replace each resource and method | Yes, and the most dangerous: replacing 365 resources and methods of the API in front of every request. It needs a construct path or id preservation option like `SplitKeyConstructPath` |
 | F10 | Outputs and SSM | The `Endpoint` output and an `ApiExecuteUrl` output, one SSM parameter | The `Endpoint` output is created by CDK with an id derived from the path; the parameter and `ApiExecuteUrl` stay product side | Yes for the `Endpoint` output id, through F9 |
 
+## How every figure was produced
+
+The product repository is `iden-q/iden-q-tx-platform` (read only, shallow clone at the main head of 2026-12-11), not this
+one. Every figure below comes from the template `iden-q-tx-platform-api-<env>.template.json`, written by this command from
+the product root, with a virtualenv holding `aws-cdk-lib==2.253.0`, `cdk-auto-platform==2.7.0` and the product's
+`ltzvf-cross-platform==0.4.0`:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python synth_api.py <dev|prod> <outdir>
+# synth_api.py: tenant = IdenQTenantTxPlatform().dev() or .prod(); app = App(outdir=<outdir>);
+#   ApiGatewayStack(app, tenant, env=Environment(account=tenant.AWS_ACCOUNT, region=tenant.AWS_REGION)); app.synth()
+```
+
+The counts are a count of `Resources[*].Type` and of `Method` properties (`AuthorizationType`, `Integration.Type`,
+`HttpMethod`) in that file; the stage, RestApi and authorizer figures are the `Properties` of the matching resources. The
+source of each finding in the product repository:
+
+| Finding | Product file read |
+| --- | --- |
+| F1 | `server/aws/cdk/references.py` (`import_lambda`), `server/aws/cdk/stacks/api_gateway_stack/infrastructure.py`, `server/aws/cdk/stacks/compute_stack/infrastructure.py`; template resource type count of `AWS::Lambda::Permission` |
+| F2, F3 | `server/aws/cdk/stacks/tx_platform_stack/api_gateway/infrastructure.py` (`configure_authorizer`), `src/platform/authorizer/handler.py`; template `AWS::ApiGateway::Authorizer` |
+| F4, F5, F6 | `server/aws/cdk/stacks/tx_platform_stack/api_gateway/infrastructure.py` (`_create_api_resources`, `_enroll_*`, `_add_public_*`, `_add_cors_options_method`, `_add_lambda_cors_options_method`); template counts of `AWS::ApiGateway::Resource` (96) and `AWS::ApiGateway::Method` (269, `NONE` 114 of which `OPTIONS` 73) |
+| F7, F8 | same file (`_create_rest_api`); template `AWS::ApiGateway::Stage` `MethodSettings`, `TracingEnabled`, `AWS::ApiGateway::RestApi` and `AWS::ApiGateway::Account` |
+| F9, F10 | template logical ids and `Outputs`; library side `src/cdk_auto_platform/packages/rest_api/rest_api.py` (`_apply_logical_ids`, `_create_api`) |
+
+Library side of every "Library" cell: `src/cdk_auto_platform/packages/rest_api/{rest_api,settings,gateway_responses}.py` and
+`src/cdk_auto_platform/modules/lambda_authorizer/infrastructure.py`, plus a fixture built in this session with the same
+functions and read from `Template.from_stack(...)` (the behaviour for the authorizer and the permissions is the pinned
+tests; the other library cells are read from the source files above, not from a synthesised comparison).
+
 ## Corrections to the brief
 
 - `IdentitySource` is not absent: both CDK and the library write the empty string.

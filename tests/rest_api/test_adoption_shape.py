@@ -30,10 +30,15 @@ def _stack() -> Stack:
     return Stack(App(), "ApiStack", env=Environment(account="111111111111", region="eu-west-1"))
 
 
-def _imported(stack: Stack, name: str) -> lambda_.IFunction:
-    """A function the way the product imports it: the ARN is an SSM parameter value, so it is an unresolved token."""
-    arn = ssm.StringParameter.value_for_string_parameter(stack, f"/product/{name}/arn")
-    return lambda_.Function.from_function_attributes(stack, f"imported-{name}", function_arn=arn, skip_permissions=True)
+def _imported(stack: Stack, name: str, *, literal: bool = False, skip_permissions: bool = True) -> lambda_.IFunction:
+    """A function the way the product imports it: the ARN is an SSM parameter value, so it is an unresolved token.
+
+    ``literal`` gives a plain ARN of the stack's account instead, the contrast case."""
+    if literal:
+        arn = f"arn:aws:lambda:eu-west-1:111111111111:function:{name}"
+    else:
+        arn = ssm.StringParameter.value_for_string_parameter(stack, f"/product/{name}/arn")
+    return lambda_.Function.from_function_attributes(stack, f"imported-{name}", function_arn=arn, skip_permissions=skip_permissions)
 
 
 def _spec() -> AuthSpec:
@@ -49,24 +54,32 @@ def _spec() -> AuthSpec:
     )
 
 
-def _pug(stack: Stack, **overrides) -> LambdaAuthorizerPug:
-    params = LambdaAuthorizerParams(function=_imported(stack, "authorizer"), auth_spec=_spec(), **DECISION, **overrides)
+def _pug(stack: Stack, make=_imported, **overrides) -> LambdaAuthorizerPug:
+    params = LambdaAuthorizerParams(function=make(stack, "authorizer"), auth_spec=_spec(), **DECISION, **overrides)
     return LambdaAuthorizerPug(stack, params)
 
 
-def _api(stack: Stack, mode: str) -> RestApiPackage:
+def _api(stack: Stack, mode: str, make=_imported) -> RestApiPackage:
     api = RestApiPackage(
         stack,
         "Rest",
         stage_name="api",
         stage_throttle=THROTTLE,
-        authorization=_pug(stack, name=AUTHORIZER_NAME, logical_id=AUTHORIZER_LOGICAL_ID),
+        authorization=_pug(stack, make, name=AUTHORIZER_NAME, logical_id=AUTHORIZER_LOGICAL_ID),
         allow_origin="https://app.example.com",
         invoke_permissions=mode,
     )
-    api.enrol_feature("orders", commands=_imported(stack, "orders-commands"), queries=_imported(stack, "orders-queries"))
-    api.enrol_feature("billing", commands=_imported(stack, "billing-commands"))
+    api.enrol_feature("orders", commands=make(stack, "orders-commands"), queries=make(stack, "orders-queries"))
+    api.enrol_feature("billing", commands=make(stack, "billing-commands"))
     return api
+
+
+def _literal(stack: Stack, name: str) -> lambda_.IFunction:
+    return _imported(stack, name, literal=True)
+
+
+def _unskipped(stack: Stack, name: str) -> lambda_.IFunction:
+    return _imported(stack, name, skip_permissions=False)
 
 
 def _authorizer(stack: Stack) -> dict:
@@ -88,6 +101,24 @@ def test_the_authorizer_function_imported_from_a_token_arn_gets_no_permission_ei
     _api(stack, mode)
     permissions = Template.from_stack(stack).find_resources("AWS::Lambda::Permission")
     assert [key for key in permissions if "Authorizer" in key] == []
+
+
+@pytest.mark.parametrize("mode", ["per_route", "per_function"])
+def test_a_token_arn_alone_removes_the_permissions_without_skip_permissions(mode):
+    stack = _stack()
+    _api(stack, mode, _unskipped)
+    Template.from_stack(stack).resource_count_is("AWS::Lambda::Permission", 0)
+
+
+@pytest.mark.parametrize("mode, count", [("per_route", 7), ("per_function", 4)])
+def test_literal_arns_of_the_stack_account_do_get_permissions(mode, count):
+    """The contrast: three route functions and the authorizer function, each with a plain ARN of this account.
+
+    per_route: two statements per enrolled route (stage and test invoke), three routes, plus the authorizer's one.
+    per_function: one per function (three) plus the authorizer's one."""
+    stack = _stack()
+    _api(stack, mode, _literal)
+    Template.from_stack(stack).resource_count_is("AWS::Lambda::Permission", count)
 
 
 def test_the_two_modes_render_the_same_template_for_such_functions():

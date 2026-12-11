@@ -5,7 +5,7 @@
 
 ## 2. Tests first
 
-- [x] 2.1 `tests/rest_api/test_adoption_shape.py`; verify it passes on the unchanged source (the behaviour exists)
+- [x] 2.1 `tests/rest_api/test_adoption_shape.py` (14 tests, including the literal ARN contrast and the unskipped token ARN); verify it passes on the unchanged source (the behaviour exists)
 - [x] 2.2 Mutation: replace the token ARN by a literal ARN; verify the permission tests fail for the right reason (a permission appears)
 
 ## 3. Docs
