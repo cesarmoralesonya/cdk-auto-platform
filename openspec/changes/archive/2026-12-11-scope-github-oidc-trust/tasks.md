@@ -18,4 +18,5 @@
 ## 4. Release
 
 - [ ] 4.1 Bump to 2.0.0 and publish by the library's release workflow
-- [ ] 4.2 Fill the Log in `design.md`; merge and archive
+  - Open: the bump to 2.0.0 is evidenced (`ed94b6a`, `Version updated from 1.2.0 to 2.0.0`, by the release workflow), but the other half of the box, the publication, needs the PyPI listing, which cannot be checked from this environment. Checked by the owner.
+- [x] 4.2 Fill the Log in `design.md`; merge and archive

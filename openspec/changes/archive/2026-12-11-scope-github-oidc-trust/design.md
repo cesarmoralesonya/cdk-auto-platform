@@ -34,3 +34,11 @@ No new runtime resource. Rollout: consumer upgrades, passes `repositories`, depl
 - 3.3: IAM `simulate-principal-policy` does not evaluate trust policies, so there is no IAM simulation command for this. `docs/github-oidc-trust.md` gives the owner `get-role` to inspect the condition and an assume test from a listed and an unlisted repository. Not run here.
 - 2.1: `environments=[]` raises rather than meaning "any environment", so an empty list cannot widen the trust. `OneTimePipelinesIamStack` passes `repositories` and `environments` from the GitHub entry of `OidcParams.config`.
 - Version 1 passed `aud` only; `sub` is added as a `StringLike` list, which IAM evaluates as OR across values.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 17, commit `02b021a`.
+- Release: shipped in `Version updated from 1.2.0 to 2.0.0` (commit `ed94b6a`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- Corner case and security reports exist under `corner-cases/` and `security/` (retroactive, PR 26, commit 915a4ec); they state that they are not the official gate.
+- Not run here, carried from the Log: the assume test from a listed and an unlisted repository (`docs/github-oidc-trust.md`). Checked by the owner against a real role.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
