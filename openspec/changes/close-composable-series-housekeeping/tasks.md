@@ -11,4 +11,5 @@
 ## 3. Verify
 
 - [x] 3.1 `openspec validate --all --strict` passes (depends: 2.2); verify the output is clean
-- [ ] 3.2 Hand the owner the list of boxes only a person can verify; verify the list is in the pull request
+- [x] 3.2 Hand the owner the list of boxes only a person can verify; verify the list is in the pull request
+  - The list is in the description of pull request 61.
