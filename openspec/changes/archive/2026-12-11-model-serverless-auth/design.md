@@ -53,3 +53,10 @@ None that change what is built.
 - Public groups are not required to declare a throttle: the spec only says a throttle is allowed. Requiring it would be a new rule for the owner to decide.
 - Duplicate route strings across groups and duplicate group names are refused as part of A1, since two groups on one route would mean two authenticators.
 - Open fail mode carries `open_bound_seconds`, a positive integer, as the bound; the spec did not fix its unit.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 20, commit `5eeac84`.
+- Release: shipped in `Version updated from 1.2.0 to 2.0.0` (commit `ed94b6a`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- Corner case and security reports exist under `corner-cases/` and `security/` (retroactive, PR 29, commit aba26b6); they state that they are not the official gate.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
