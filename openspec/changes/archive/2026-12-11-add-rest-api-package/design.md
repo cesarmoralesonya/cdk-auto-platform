@@ -63,3 +63,11 @@ None that change what is built.
   choice; an adopter whose paths differ needs a parameter, which is not added until one asks.
 - Stricter than the spec: a route that is public in the `AuthSpec` but in no public list raises instead of being
   protected, so the list and the spec cannot disagree.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 39, commit `85c4602`.
+- Release: shipped in `Version updated from 2.0.1 to 2.1.0` (commit `d1d722c`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- The permission collapse that the Log left out was later built as an opt in setting by `collapse-rest-api-invoke-permissions` (PR 49, released in 2.4.0).
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.

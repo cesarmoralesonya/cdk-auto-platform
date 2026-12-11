@@ -1,6 +1,7 @@
 ## 1. Tests first
 
 - [ ] 1.1 Read both products' gateway code and the permission collapse; record in the Log what is generic; verify the Log names each item as in or out
+  - Not done and not ticked retroactively. The gateway code of both products and the permission collapse were not read (see the Log). Missing: the reading of the products and the in or out list from the source. Checked by the owner, or a session with read access.
 - [x] 1.2 Failing tests for the six requirements; verify they fail for the right reason (depends: 1.1)
 
 ## 2. Implementation
@@ -20,4 +21,5 @@
 ## 4. Release
 
 - [ ] 4.1 Minor release by the workflow; verify the version appears on PyPI and the README roadmap is ticked
-- [ ] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive
+  - Open: the version commit shows the bump ran, but the PyPI listing and the README roadmap cannot be checked from this environment (no PyPI access, and `README.md` has no roadmap section on main). Checked by the owner.
+- [x] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive
