@@ -36,3 +36,11 @@ Each task writes what it taught that this design did not say.
 - 3.2: the CloudWatch quotas pages (cloudwatch_limits and cw_region) list 200 Metrics Insights alarms and 15,000
   PromQL alarms per Region and no row for standard alarms or dashboards. The standard alarm quota is therefore not
   confirmed against the documentation; the docs tell the consumer to read it in Service Quotas.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 23, commit `e6b5440`.
+- Release: shipped in `Version updated from 1.2.0 to 2.0.0` (commit `ed94b6a`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- Corner case and security reports exist under `corner-cases/` and `security/` (retroactive, PR 29, commit aba26b6); they state that they are not the official gate.
+- Task 3.2 stays ticked as recorded: the standard alarm quota was not confirmed against the documentation, and the docs tell the consumer to read it in Service Quotas. That limit is unchanged by closing the folder.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
