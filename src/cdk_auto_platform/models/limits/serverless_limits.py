@@ -216,3 +216,8 @@ def container_cost_per_month(a: ServerlessAssumptions) -> float:
 def crossover_million_requests(a: ServerlessAssumptions) -> float:
     """Millions of requests per month above which the container alternative is cheaper on compute alone."""
     return container_cost_per_month(a) / request_cost_per_million(a)
+
+
+def function_cost_per_million(duration_ms: float, memory_mb: float) -> float:
+    """USD per million invocations of one function: the request fee plus duration times memory times the GB second price."""
+    return _function_cost_per_million(duration_ms, memory_mb)
