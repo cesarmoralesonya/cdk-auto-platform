@@ -59,3 +59,11 @@ None that change what is built.
 - Task 3.3: no IAM grant is added, so there are no simulation commands.
 - Tasks 4.1 and 4.2 are pending: the owner dispatches the release. `README.md` has no roadmap section on main, so there is nothing to tick there yet.
 - The automated corner case and security gates were not run (plugin unavailable); the threat review was manual.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 27, commit `46ac2e8`.
+- Release: shipped in `Version updated from 1.2.0 to 2.0.0` (commit `ed94b6a`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- The Log said the corner case and security gates were not run. That is still true for this folder: no report exists for it.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
