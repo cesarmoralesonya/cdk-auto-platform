@@ -43,3 +43,11 @@
   is from `aws-cdk-lib` as installed in this session. The 20 KB policy ceiling is from the Lambda documentation and was
   not reached by a real function here. CloudFormation's replacement order and that API Gateway accepts the wildcard
   source ARN were not exercised against an account (none available).
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 49, commit `f05c513`.
+- Release: shipped in `Version updated from 2.3.0 to 2.4.0` (commit `545413f`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder.
+- Not verified, carried from the Log above: CloudFormation's replacement order and API Gateway accepting the wildcard source ARN were never exercised against an account. Checked by the owner in a dev deploy.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.

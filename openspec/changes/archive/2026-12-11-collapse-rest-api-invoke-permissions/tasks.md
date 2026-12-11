@@ -17,4 +17,6 @@
 ## 4. Gate
 
 - [ ] 4.1 Corner case and security reports committed under `openspec/`
-- [ ] 4.2 Reviewed and merged by the owner; no version bump or release in this change
+  - Not done and not ticked retroactively. No corner case or security report exists under this folder; PR 54, PR 55 and PR 56 added tests for corner cases but are not those reports. Missing: the two reports. Checked by the owner, who decides whether a retroactive review is wanted.
+- [x] 4.2 Reviewed and merged by the owner; no version bump or release in this change
+  - Ticked on evidence: PR 49 was merged by the owner (commit f05c513) and changed no version. The code shipped later, in 2.4.0 (`545413f`, `Version updated from 2.3.0 to 2.4.0`), by the release workflow.
