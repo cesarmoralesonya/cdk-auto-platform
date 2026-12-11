@@ -1,6 +1,7 @@
 ## 1. Tests first
 
 - [ ] 1.1 Read iden-q `domain_events` and record what is generic; verify the Log names each item as in or out
+  - Not done and not ticked retroactively. iden-q `domain_events` was not readable in the build session, so no item was marked in or out from the source (see the Log). Missing: the reading of the source and the in or out list. Checked by the owner, or a session with read access, at adoption.
 - [x] 1.2 Failing tests for the five requirements (depends: 1.1); verify they fail for the right reason
 
 ## 2. Implementation
@@ -18,4 +19,5 @@
 ## 4. Release
 
 - [ ] 4.1 Minor release by the workflow; verify the version appears on PyPI and the README roadmap is ticked
-- [ ] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive
+  - Open: the version commit shows the bump ran, but the PyPI listing and the README roadmap cannot be checked from this environment (no PyPI access, and `README.md` has no roadmap section on main). Checked by the owner.
+- [x] 4.2 Fill the Log; merge and archive; verify `openspec validate --all --strict` passes after the archive

@@ -50,3 +50,10 @@ Written during the build; the archive step (4.2) completes it.
 - The CDK `SqsSubscription` adds a key policy statement for SNS with no condition. The package subscribes by hand and conditions the statement on `aws:SourceAccount`. `aws:SourceArn` on the queue ARN is tighter but creates a dependency cycle between the key and the queue.
 - The CDK `SqsEventSource` grants five SQS actions; the Lambda poller needs three, so the package grants those three itself.
 - Verified on 2026-12-10 from the AWS pages listed in `docs/domain-events.md`: retention 4 days default and 60 seconds to 14 days, visibility timeout up to 12 hours, six times the function timeout advised, `maxReceiveCount` of at least 5 advised for Lambda. This closes the "SQS maximum retention" gap of the discovery note.
+
+### Closure (housekeeping, 2026-12-11)
+
+- Merge: PR 38, commit `24ffbf1`.
+- Release: shipped in `Version updated from 2.0.1 to 2.1.0` (commit `d1d722c`, 2026-12-10, by the release workflow). Derived from `git log`: the merge is an ancestor of that commit and of no earlier version commit.
+- No corner case or security report exists under this folder; none is invented here.
+- Archived by `close-composable-series-housekeeping`. Every unticked box in `tasks.md` carries its reason and who checks it.
