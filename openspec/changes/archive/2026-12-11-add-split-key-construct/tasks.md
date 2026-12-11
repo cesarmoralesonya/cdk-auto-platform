@@ -18,5 +18,6 @@
 
 ## 4. Release
 
-- [ ] 4.1 Minor release by the workflow
-- [ ] 4.2 Fill the Log; merge and archive
+- [x] 4.1 Minor release by the workflow
+  - Ticked on the version commit. It shipped inside the 2.0.0 major bump (made necessary by PR 17), not as a minor release; the box names only the workflow, and the PyPI listing is not part of its text.
+- [x] 4.2 Fill the Log; merge and archive
