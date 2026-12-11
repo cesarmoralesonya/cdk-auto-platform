@@ -147,7 +147,7 @@ string.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `construct_path` (unreleased, next minor) | `"nested"` | `"nested"` is the 2.6.0 layout, byte for byte. `"hand_built"` reports every resource the construct owns without the `<id>` level: each alarm and the dashboard. Also accepts `LambdaObservabilityConstructPath`, exported from `cdk_auto_platform.packages.lambda_observability`. |
+| `construct_path` (since 2.7.0) | `"nested"` | `"nested"` is the 2.6.0 layout, byte for byte. `"hand_built"` reports every resource the construct owns without the `<id>` level: each alarm and the dashboard. Also accepts `LambdaObservabilityConstructPath`, exported from `cdk_auto_platform.packages.lambda_observability`. |
 
 What `"hand_built"` does and does not do:
 
