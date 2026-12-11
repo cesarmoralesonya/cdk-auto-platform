@@ -316,3 +316,50 @@ def test_the_library_pair_equals_the_measured_product_pair():
     stack = path_stack()
     product(stack, construct_path=HAND)
     assert paths(stack)["jwtauthorizererrors0701E2D2"] == "S/jwt-authorizer-errors/Resource"
+
+
+# Collision behaviours pinned after the independent corner case review
+
+
+def collision_messages(stack: Stack) -> list:
+    """The validation messages of the stack, one per line of the synth error."""
+    with pytest.raises(Exception) as err:
+        resources(stack)
+    return str(err.value).splitlines()
+
+
+def test_a_shared_collision_is_reported_once_by_the_instance_that_sorts_first():
+    stack = path_stack()
+    fns = [function(stack, "alpha")]
+    kinds = {"alarm_kinds": ["Errors"], "dashboard": False, "construct_path": HAND}
+    LambdaObservability(stack, "Default", functions=fns, **kinds)
+    LambdaObservability(stack, "Extra", functions=fns, **kinds)
+    found = [line for line in collision_messages(stack) if "S/alpha-Errors/Resource" in line]
+    assert len(found) == 1
+    assert "S/Default" in found[0] and "S/Extra" in found[0]
+    assert found[0].count("reports S/alpha-Errors/Resource") == 1
+    assert "LambdaObservability S/Default with construct_path" in found[0]
+
+
+def test_a_plain_construct_at_the_reported_path_is_refused_naming_both_owners():
+    from constructs import Construct
+
+    stack = path_stack()
+    default_fixture(stack, construct_path=HAND, dashboard=False)
+    squatter = Construct(stack, "alpha-Errors")
+    Construct(squatter, "Resource")
+    text = "\n".join(collision_messages(stack))
+    assert "S/alpha-Errors/Resource" in text
+    assert "LambdaObservability S/Obs" in text
+    assert "the construct S/alpha-Errors/Resource" in text
+
+
+def test_an_alarm_added_later_with_the_id_of_a_stack_alarm_is_refused():
+    stack = path_stack()
+    obs = default_fixture(stack, construct_path=HAND, dashboard=False)
+    metric = cloudwatch.Metric(namespace="N", metric_name="M")
+    cloudwatch.Alarm(stack, "Late", metric=metric, threshold=1, evaluation_periods=1)
+    cloudwatch.Alarm(obs, "Late", metric=metric, threshold=1, evaluation_periods=1)
+    text = "\n".join(collision_messages(stack))
+    assert "S/Late/Resource" in text
+    assert "LambdaObservability S/Obs" in text and "S/Late" in text
