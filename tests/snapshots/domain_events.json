@@ -169,6 +169,9 @@
     "Type": "AWS::SQS::QueuePolicy"
   },
   "BillingSubscription": {
+    "DependsOn": [
+      "BillingQueuePolicy"
+    ],
     "Properties": {
       "Endpoint": {
         "Fn::GetAtt": [
@@ -364,6 +367,9 @@
     "Type": "AWS::SQS::QueuePolicy"
   },
   "EventsshippingQueueSubscription01565EB3": {
+    "DependsOn": [
+      "EventsshippingQueuePolicy55AD5AAD"
+    ],
     "Properties": {
       "Endpoint": {
         "Fn::GetAtt": [

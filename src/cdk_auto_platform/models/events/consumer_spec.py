@@ -11,6 +11,7 @@ MIN_RETENTION_SECONDS = 60
 MAX_RETENTION_SECONDS = 14 * 24 * 3600
 MAX_VISIBILITY_SECONDS = 12 * 3600
 MAX_BATCH_SIZE = 10
+MAX_BATCHING_WINDOW_SECONDS = 300
 DEFAULT_RETENTION = Duration.days(4)
 DEFAULT_DEAD_LETTER_RETENTION = Duration.days(14)
 
@@ -74,6 +75,9 @@ class ConsumerSpec:
 
     max_receive_count, batch_size and visibility_timeout have no default: each decides how failures retry and
     how much work one invocation takes, and that is the consumer's contract.
+
+    max_batching_window is the number of seconds (0 to 300) Lambda gathers records before it invokes; None leaves
+    the setting out of the template.
     """
 
     name: str
@@ -90,6 +94,7 @@ class ConsumerSpec:
     report_batch_item_failures: bool = False
     max_concurrency: Optional[int] = None
     raw_message_delivery: bool = False
+    max_batching_window: Optional[int] = None
     ids: ConsumerIds = field(default_factory=ConsumerIds)
 
     def __post_init__(self):
@@ -110,3 +115,5 @@ class ConsumerSpec:
             )
         if self.max_concurrency is not None:
             require_int(self.max_concurrency, "max_concurrency", 2, 1000)
+        if self.max_batching_window is not None:
+            require_int(self.max_batching_window, "max_batching_window", 0, MAX_BATCHING_WINDOW_SECONDS)

@@ -39,8 +39,12 @@ is retried.
 | Parameter | Default | Meaning |
 |---|---|---|
 | `event_type_attribute` | required | Name of the SNS message attribute that carries the event type. The publisher sets it on every message; a message without it matches no filter and is delivered to nobody. |
-| `consumers` | required, at least one | `ConsumerSpec` list. Names must be unique. |
+| `consumers` | required, at least one unless `allow_no_consumers` | `ConsumerSpec` list. Names must be unique. |
+| `allow_no_consumers` | false | `True` accepts an empty `consumers` list: the topic exists and no queue is created. The default keeps the check that catches an empty list by mistake. The package still grants nothing to publish. |
 | `topic_name`, `topic_logical_id` | generated | Physical name and logical id of the topic. |
+| `display_name` | none | The topic `DisplayName`, for example `iam domain events`. A non blank string; left out of the template when not given. |
+| `tls_only_policies` | true | `False` removes the deny statements for plain HTTP: the topic policy and the dead letter queue policy disappear and the consumer queue policy keeps only the SNS allow statement. Migration aid, see below. |
+| `sqs_managed_encryption` | true | `False` leaves a queue without a key unencrypted and omits `SqsManagedSseEnabled`. A KMS key, when given, still encrypts. Migration aid, see below. |
 | `encryption_key` | SQS managed key | Key for every queue that has no key of its own. |
 | `dead_letter_alarm` | none (no alarm) | A `DeadLetterAlarmSpec` creates one depth alarm per dead letter queue. |
 
@@ -61,6 +65,7 @@ is retried.
 | `report_batch_item_failures` | false | Passes `ReportBatchItemFailures`; the function must return `batchItemFailures`. Off keeps today's whole batch retry. |
 | `max_concurrency` | none | Maximum concurrency of the mapping, 2 to 1000. |
 | `raw_message_delivery` | false | Delivers the message body without the SNS envelope. |
+| `max_batching_window` | none | Seconds Lambda gathers records before it invokes, 0 to 300, as `MaximumBatchingWindowInSeconds` of the mapping. An integer; out of range raises naming the field. |
 | `ids` | none | `ConsumerIds`: logical ids of the queue, dead letter queue, their queue policies, the subscription, the mapping and the alarm. |
 
 `DeadLetterAlarmSpec`: `threshold` (default 1), `evaluation_periods` (default 1), `period` (default 5 minutes),
@@ -72,8 +77,9 @@ that has been idle (source 6: metrics are emitted only while the queue is active
 
 | Rule | Behaviour |
 |---|---|
-| Encryption | Both queues of a consumer are encrypted: the SQS managed key by default, the given KMS key otherwise. There is no unencrypted mode. The topic is not encrypted by the package. |
-| TLS only | Queues and the topic deny requests without TLS. |
+| Encryption | Both queues of a consumer are encrypted: the SQS managed key by default, the given KMS key otherwise. Only `sqs_managed_encryption=False` removes the managed key, and only for a queue without a KMS key. The topic is not encrypted by the package. |
+| TLS only | Queues and the topic deny requests without TLS, unless `tls_only_policies=False`. |
+| Subscription order | Each subscription depends on its queue policy (`DependsOn`), so SNS never subscribes before the queue accepts it. Always on; consumers see one added `DependsOn` line per subscription, no replacement. |
 | Who may publish | Nothing. The package adds no `sns:Publish` grant and no allow statement on the topic policy. The adopter grants it to each publisher, with the narrowest resource, `topic.topic_arn`. |
 | Who may send to a queue | Only SNS, only for the topic of the package (`aws:SourceArn`). |
 | Who may read a queue | The function given to `connect`, with `sqs:ReceiveMessage`, `sqs:DeleteMessage` and `sqs:GetQueueAttributes` on that queue, which is what the Lambda poller calls. With a key, also `kms:Decrypt` on it. Nothing on the dead letter queue. |
@@ -82,6 +88,16 @@ that has been idle (source 6: metrics are emitted only while the queue is active
 
 Anti pattern: a consumer that publishes to the topic it consumes. A filtered queue and a retry count bound failures,
 not a loop that keeps producing new messages. The package grants no publish, so the loop needs a grant you wrote.
+
+## Hardening flags are a migration aid
+
+`tls_only_policies` and `sqs_managed_encryption` exist so a product that deployed without those policies can adopt the
+package with no template change, then turn hardening on in a pull request of its own. Both default to true, which is
+the 2.4.0 output. Passing false is visible in the consumer template diff and weakens that consumer: plain HTTP
+requests are no longer denied and a queue without a key is not encrypted at rest. Remove the flags once hardening is on.
+`ids.dead_letter_queue_policy` needs `tls_only_policies=True`, because that policy is the TLS only one; setting both
+raises. The narrower poller grant (decision E7) has no option: nothing under `src/` of the first adopter calls
+`ChangeMessageVisibility` or `GetQueueUrl`.
 
 ## Adopting with a zero diff
 
@@ -117,6 +133,9 @@ aws iam simulate-principal-policy --policy-source-arn "$ROLE" \
 ```
 
 Expected: the first command prints `allowed` three times; every row of the other two prints `implicitDeny`.
+
+The options of this section do not change the publisher or the poller grants. The commands that prove it, for a
+publisher role and for the poller, are in `openspec/changes/add-domain-events-adoption-options/iam-simulation.md`.
 
 ## Sources (read on 2026-12-10)
 
